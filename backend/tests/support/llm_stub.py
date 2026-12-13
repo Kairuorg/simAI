@@ -1,0 +1,114 @@
+"""Deterministic OpenAI-compatible LLM stub for the browser E2E test (scripts/e2e.sh).
+
+Test-only: it never runs in the application. It speaks just enough of the
+``/v1/chat/completions`` streaming protocol for SimAI's openai_compat adapter:
+
+- a plain message gets a fixed streamed reply;
+- a message containing "sil" creates a note, then asks to delete it (needs approval);
+- after a tool result it reports whether the action was rejected.
+
+Usage: python llm_stub.py [port] (binds SIMAI_E2E_STUB_HOST, default 127.0.0.1).
+"""
+
+import json
+import os
+import re
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+MODEL = "qwen3.5:4b"
+REPLY = "Merhaba, bu bir test yanıtıdır."
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def _chunk(delta: dict[str, Any], finish: str | None = None) -> dict[str, Any]:
+    return {"model": MODEL, "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+
+
+def _tool(name: str, args: dict[str, Any]) -> list[dict[str, Any]]:
+    call = {
+        "index": 0,
+        "id": f"call_{name}",
+        "function": {"name": name, "arguments": json.dumps(args)},
+    }
+    return [_chunk({"tool_calls": [call]}), _chunk({}, "tool_calls")]
+
+
+def _text(text: str) -> list[dict[str, Any]]:
+    words = text.split(" ")
+    parts = [_chunk({"content": w if i == 0 else " " + w}) for i, w in enumerate(words)]
+    return [*parts, _chunk({}, "stop")]
+
+
+def plan(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Decide the next model turn from the conversation so far."""
+    last = messages[-1]
+    user_text = next(
+        (str(m.get("content", "")) for m in reversed(messages) if m["role"] == "user"), ""
+    )
+    if last["role"] == "tool":
+        content = str(last.get("content", ""))
+        called = [
+            call["function"]["name"]
+            for m in messages
+            if m["role"] == "assistant"
+            for call in m.get("tool_calls") or []
+        ]
+        if called and called[-1] == "notes_create" and "sil" in user_text.lower():
+            match = UUID.search(content)
+            return _tool("notes_delete", {"note_id": match.group(0) if match else ""})
+        if "rejected" in content.lower():
+            return _text("İşlem yapılmadı.")
+        return _text("Tamam, işlem tamamlandı.")
+    if "sil" in user_text.lower():
+        return _tool("notes_create", {"title": "E2E notu", "body": "Silinecek"})
+    return _text(REPLY)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:
+        return
+
+    def _json(self, status: int, body: dict[str, Any]) -> None:
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self) -> None:
+        if self.path.rstrip("/") == "/v1/models":
+            self._json(200, {"object": "list", "data": [{"id": MODEL, "object": "model"}]})
+        else:
+            self._json(404, {"error": "not found"})
+
+    def do_POST(self) -> None:
+        if self.path.rstrip("/") != "/v1/chat/completions":
+            self._json(404, {"error": "not found"})
+            return
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+        chunks = plan(body["messages"])
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        for chunk in [
+            *chunks,
+            {"choices": [], "usage": {"prompt_tokens": 50, "completion_tokens": 10}},
+        ]:
+            self.wfile.write(f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n".encode())
+            self.wfile.flush()
+            time.sleep(0.02)
+        self.wfile.write(b"data: [DONE]\n\n")
+
+
+def main() -> None:
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 18434
+    host = os.environ.get("SIMAI_E2E_STUB_HOST", "127.0.0.1")
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

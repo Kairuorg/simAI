@@ -42,6 +42,24 @@ This starts an isolated Compose project (`simai-e2e`: its own DB volume, ports
 18080/55433, a temporary master key), reads the one-time setup code from the API log,
 runs Playwright (Chromium), and removes everything afterwards.
 
+The model in E2E is a deterministic OpenAI-compatible stub
+(`backend/tests/support/llm_stub.py`, port 18434) started by the script. E2E never uses
+a real provider; the script clears `ANTHROPIC_API_KEY`.
+
+## Agent runtime tests (Phase 2)
+
+- `backend/tests/fakes.py`: `ScriptedProvider` (scripted model turns, errors, gates for
+  cancellation) and test-only tools for each policy category.
+- `tests/integration/test_chat_runtime.py`: chat through the HTTP API, SSE replay,
+  onboarding, tools, budgets, provider retries/fallback/data-class gate, cancellation,
+  recovery, owner scoping.
+- `tests/integration/test_approvals.py`: approve, reject, expiry (endpoint and sweeper),
+  changed parameters, single use, cancel while waiting, taint, append-only audit.
+- `tests/unit/test_llm.py`: catalog, Anthropic and OpenAI-compatible adapters against
+  fake HTTP transports (no network).
+
+Real providers are checked manually only (they cost money or need a local model).
+
 ## Security checks
 
 ```bash

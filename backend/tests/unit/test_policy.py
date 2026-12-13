@@ -1,0 +1,80 @@
+from pathlib import Path
+
+import pytest
+
+from simai.core.classification import DataClass, ToolCategory
+from simai.policy.approvals import action_hash
+from simai.policy.engine import Decision, PolicyConfigError, PolicyEngine, PolicyInput
+
+ENGINE = PolicyEngine.load()
+
+
+@pytest.mark.parametrize(
+    ("category", "expected"),
+    [
+        (ToolCategory.READ_ONLY, Decision.ALLOW),
+        (ToolCategory.REVERSIBLE_WRITE, Decision.ALLOW),
+        (ToolCategory.SENSITIVE_READ, Decision.ALLOW),
+        (ToolCategory.EXTERNAL_COMM, Decision.REQUIRE_APPROVAL),
+        (ToolCategory.DESTRUCTIVE, Decision.REQUIRE_APPROVAL),
+        (ToolCategory.FINANCIAL, Decision.DENY),
+        (ToolCategory.PRIVILEGED, Decision.DENY),
+    ],
+)
+def test_default_rules(category: ToolCategory, expected: Decision) -> None:
+    assert ENGINE.evaluate(PolicyInput("t", category)).decision is expected
+
+
+def test_taint_escalates_but_never_loosens() -> None:
+    sensitive = ENGINE.evaluate(PolicyInput("t", ToolCategory.SENSITIVE_READ, tainted=True))
+    assert sensitive.decision is Decision.REQUIRE_APPROVAL
+    assert sensitive.rule == "tainted:sensitive_read"
+    assert (
+        ENGINE.evaluate(PolicyInput("t", ToolCategory.FINANCIAL, tainted=True)).decision
+        is Decision.DENY
+    )
+    assert (
+        ENGINE.evaluate(PolicyInput("t", ToolCategory.READ_ONLY, tainted=True)).decision
+        is Decision.ALLOW
+    )
+
+
+def test_emergency_stop_wins() -> None:
+    result = ENGINE.evaluate(PolicyInput("t", ToolCategory.READ_ONLY, emergency_stop=True))
+    assert (result.decision, result.rule) == (Decision.DENY, "emergency_stop")
+    assert not ENGINE.visible("t", ToolCategory.READ_ONLY, emergency_stop=True)
+
+
+def test_deny_by_default_and_tool_override(tmp_path: Path) -> None:
+    path = tmp_path / "p.toml"
+    path.write_text('[categories]\nread_only = "allow"\n[tools]\nspecial = "require_approval"\n')
+    engine = PolicyEngine.load(path)
+    assert engine.evaluate(PolicyInput("x", ToolCategory.DESTRUCTIVE)).rule == "default_deny"
+    assert (
+        engine.evaluate(PolicyInput("special", ToolCategory.READ_ONLY)).decision
+        is Decision.REQUIRE_APPROVAL
+    )
+    assert not engine.visible("x", ToolCategory.EXTERNAL_COMM, emergency_stop=False)
+
+
+def test_invalid_policy_file_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "p.toml"
+    path.write_text('[categories]\nread_only = "maybe"\n')
+    with pytest.raises(PolicyConfigError):
+        PolicyEngine.load(path)
+
+
+def test_action_hash_binds_tool_schema_and_params() -> None:
+    base = action_hash("notes_delete", "s1", {"note_id": "a", "x": 1})
+    assert base == action_hash(
+        "notes_delete", "s1", {"x": 1, "note_id": "a"}
+    )  # key order irrelevant
+    assert base != action_hash("notes_delete", "s1", {"note_id": "b", "x": 1})
+    assert base != action_hash("notes_delete", "s2", {"note_id": "a", "x": 1})
+    assert base != action_hash("notes_create", "s1", {"note_id": "a", "x": 1})
+
+
+def test_data_class_ordering() -> None:
+    assert DataClass.PERSONAL.allows(DataClass.INTERNAL)
+    assert not DataClass.INTERNAL.allows(DataClass.PERSONAL)
+    assert DataClass.RESTRICTED.allows(DataClass.RESTRICTED)

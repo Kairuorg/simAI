@@ -2,7 +2,7 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Status: Phase 1 — foundation (pre-alpha).** Only the features listed under
+> **Status: Phase 2 — agent runtime (pre-alpha).** Only the features listed under
 > "Current features" exist. Everything else describes the *intended* design.
 
 [Türkçe README](README.tr.md)
@@ -22,10 +22,18 @@ Tested on Apple Silicon macOS with Docker Desktop:
 - First-run setup protected by a one-time setup code; a single owner account
 - Login/logout with server-side sessions, CSRF protection and rate limiting
 - An encrypted credential vault (backend only; not yet used by any feature)
-- A web shell (Turkish/English, light/dark) showing a placeholder "Today" page
+- A web app (Turkish/English, light/dark) with chat, assistant settings and an activity page
+- Chat with streaming replies (SSE) through Anthropic Claude or a local
+  OpenAI-compatible server such as Ollama; onboarding to name the assistant and pick a model
+- A model gateway with retries, model fallback, a per-provider data-class limit and a cost ledger
+- Hard budget stops: steps per run, cost per run, cost per day
+- Tools behind a deterministic policy engine: allowed, denied, or paused for your
+  approval (approvals are bound to the exact action, single-use and expire)
+- A small notes tool set (create, list, delete — delete needs approval)
+- An append-only, hash-chained audit log of every model and tool call, with verification
 - A Docker Compose development stack, CI configuration, and security checks
 
-There are no AI features yet. See [ROADMAP.md](ROADMAP.md).
+There is no persistent memory or proactive behaviour yet. See [ROADMAP.md](ROADMAP.md).
 
 ## Planned capabilities (not implemented)
 

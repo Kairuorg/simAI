@@ -1,6 +1,6 @@
 # Roadmap
 
-Current phase: **Phase 1 — foundation (complete, awaiting owner approval for Phase 2)**.
+Current phase: **Phase 2 — agent runtime (complete, awaiting owner approval for Phase 3)**.
 Phase 0 (architecture & planning) was approved on 2026-12-14.
 Each phase ends with a report and requires explicit owner approval before the next
 one starts.
@@ -13,7 +13,7 @@ Actions), import-linter contracts.
 **Accept:** `docker compose up` → health green; login/logout E2E; CI green; gitleaks
 clean; non-root containers.
 
-## Phase 2 — Agent runtime
+## Phase 2 — Agent runtime ✅ (see docs/phase-2-report.md, ADR-0012)
 Model gateway (Anthropic + OpenAI-compatible adapters, capability registry, timeouts,
 retries, fallback, usage ledger), harness, tool registry, ToolExecutor + policy,
 approvals, audit, SSE chat.

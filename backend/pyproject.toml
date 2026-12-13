@@ -16,6 +16,8 @@ dependencies = [
     "cryptography",
     "email-validator",
     "tzdata",
+    "anthropic>=2.14.0",
+    "httpx2>=2.16.2",
 ]
 
 [dependency-groups]
@@ -48,11 +50,13 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "SIM", "RUF", "PL", "N"]
-ignore = ["PLR0913", "PLR2004"]
+# PLR0911/PLR0917: explicit early returns and keyword-heavy internals are clearer here.
+ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0917"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106", "PLR2004", "ASYNC240"]
+"tests/**" = ["S101", "S105", "S106", "PLR2004", "ASYNC240", "RUF001"]  # Turkish text uses dotless i
 "migrations/**" = ["N999"]
+"src/simai/chat/prompt.py" = ["E501"]  # prompt text reads better unwrapped
 
 [tool.pyright]
 include = ["src", "tests"]
@@ -79,15 +83,23 @@ markers = [
 root_package = "simai"
 
 [[tool.importlinter.contracts]]
-name = "Layered architecture: api on top, core at the bottom"
+name = "Layered architecture (ARCHITECTURE.md section 3); '|' siblings are independent"
 type = "layers"
 layers = [
     "simai.api",
-    "simai.auth | simai.vault",
+    "simai.runtime",
+    "simai.chat",
+    "simai.harness",
+    "simai.notes",
+    "simai.tools",
+    "simai.policy | simai.llm",
+    "simai.audit",
+    "simai.auth | simai.vault | simai.profile",
     "simai.core",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Domain modules are independent of each other"
-type = "independence"
-modules = ["simai.auth", "simai.vault"]
+name = "Only the ToolExecutor path may reach tool handlers: harness and chat never import notes"
+type = "forbidden"
+source_modules = ["simai.harness", "simai.chat"]
+forbidden_modules = ["simai.notes", "simai.tools.builtin"]

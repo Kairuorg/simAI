@@ -1,0 +1,72 @@
+# SimAI model capability catalog (ADR-0005).
+#
+# A model id is "<provider>:<model name>". Providers: "anthropic", "openai_compat".
+# SimAI never assumes a capability that is not declared here: models missing from this
+# file (e.g. an arbitrary Ollama model) are treated as text-only and free.
+#
+# Prices are USD per million tokens and are ESTIMATES used for budgets; provider
+# invoices are authoritative. Each entry records its source and date - re-check
+# them when updating this file.
+
+[[model]]
+id = "anthropic:claude-opus-5-5"
+label = "Claude Opus 5.5"
+context_window = 1_000_000
+max_output_tokens = 128_000
+default_max_tokens = 16_000
+tools = true
+server_fallback = true          # API-side refusal fallback ("default" mode)
+input_usd_per_mtok = "4.00"
+output_usd_per_mtok = "20.00"
+cache_read_usd_per_mtok = "0.20"
+cache_write_usd_per_mtok = "5.00"   # estimate: 1.25x input (5-minute cache)
+price_source = "Anthropic model table (claude-api reference, cached 2026-11-03)"
+
+[[model]]
+id = "anthropic:claude-sonnet-5-5"
+label = "Claude Sonnet 5.5"
+context_window = 1_000_000
+max_output_tokens = 128_000
+default_max_tokens = 16_000
+tools = true
+server_fallback = true
+input_usd_per_mtok = "2.00"
+output_usd_per_mtok = "10.00"
+cache_read_usd_per_mtok = "0.10"
+cache_write_usd_per_mtok = "2.50"   # estimate: 1.25x input
+price_source = "Anthropic model table (claude-api reference, cached 2026-11-03)"
+
+[[model]]
+id = "anthropic:claude-haiku-5-5"
+label = "Claude Haiku 5.5"
+context_window = 1_000_000
+max_output_tokens = 128_000
+default_max_tokens = 8_000
+tools = true
+server_fallback = false         # no server-side refusal fallback for Haiku 5.5
+# Prompts above 100K tokens cost $0.50 / $2.50; budgets use the higher tier to be safe.
+input_usd_per_mtok = "0.50"
+output_usd_per_mtok = "2.50"
+cache_read_usd_per_mtok = "0.05"    # estimate: 0.1x input
+cache_write_usd_per_mtok = "0.625"  # estimate: 1.25x input
+price_source = "Anthropic model table (claude-api reference, cached 2026-11-03)"
+
+[[model]]
+id = "openai_compat:qwen3.5:4b"
+label = "Qwen 3.5 4B (local)"
+context_window = 32_768
+max_output_tokens = 8_192
+default_max_tokens = 4_096
+tools = true
+local = true
+price_source = "local model, no per-token charge"
+
+[[model]]
+id = "openai_compat:llama3.2:1b"
+label = "Llama 3.2 1B (local)"
+context_window = 32_768
+max_output_tokens = 4_096
+default_max_tokens = 2_048
+tools = false                   # too small for reliable tool use
+local = true
+price_source = "local model, no per-token charge"

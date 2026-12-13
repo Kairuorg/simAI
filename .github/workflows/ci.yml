@@ -115,3 +115,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: ./scripts/e2e.sh
+        env:
+          # The LLM stub must be reachable from containers via host-gateway (ephemeral runner).
+          SIMAI_E2E_STUB_HOST: 0.0.0.0

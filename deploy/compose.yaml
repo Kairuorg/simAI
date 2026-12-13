@@ -55,6 +55,15 @@ services:
       SIMAI_PUBLIC_URL: ${SIMAI_PUBLIC_URL:-http://localhost:8080}
       SIMAI_BIND_HOST: 0.0.0.0
       SIMAI_MASTER_KEY_FILE: /run/simai/master.key
+      # Model providers and run budgets (Phase 2). Empty values fall back to code defaults.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SIMAI_OPENAI_COMPAT_BASE_URL: ${SIMAI_OPENAI_COMPAT_BASE_URL:-}
+      SIMAI_DEFAULT_CHAT_MODEL: ${SIMAI_DEFAULT_CHAT_MODEL:-anthropic:claude-opus-5-5}
+      SIMAI_CHAT_FALLBACK_MODELS: ${SIMAI_CHAT_FALLBACK_MODELS:-}
+      SIMAI_DAILY_COST_LIMIT_USD: ${SIMAI_DAILY_COST_LIMIT_USD:-2.00}
+      SIMAI_RUN_MAX_COST_USD: ${SIMAI_RUN_MAX_COST_USD:-0.50}
+      SIMAI_RUN_MAX_ITERATIONS: ${SIMAI_RUN_MAX_ITERATIONS:-8}
+      SIMAI_EMERGENCY_STOP: ${SIMAI_EMERGENCY_STOP:-false}
     volumes:
       - ${SIMAI_MASTER_KEY_PATH:-../data/secrets/master.key}:/run/simai/master.key:ro
     networks: [backend, frontend]

@@ -1,7 +1,6 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { Preferences, Wordmark } from "@/components/preferences";
-import { Button } from "@/components/ui/button";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { AppShell } from "@/components/app-shell";
 import { Card } from "@/components/ui/field";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/tr";
@@ -9,44 +8,18 @@ import { api } from "@/lib/api";
 
 const STATUS: { label: MessageKey; ready: boolean }[] = [
   { label: "today.status.auth", ready: true },
-  { label: "today.status.agent", ready: false },
+  { label: "today.status.agent", ready: true },
   { label: "today.status.memory", ready: false },
 ];
 
 export function TodayPage() {
   const { t } = useI18n();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { data: user } = useSuspenseQuery({ queryKey: ["me"], queryFn: api.me });
-  const logout = useMutation({
-    mutationFn: api.logout,
-    onSettled: async () => {
-      queryClient.setQueryData(["me"], null);
-      await navigate({ to: "/login" });
-    },
-  });
+  const { data: profile } = useSuspenseQuery({ queryKey: ["profile"], queryFn: api.profile });
 
   return (
-    <div className="min-h-dvh">
-      <header className="border-b border-border">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
-          <div className="flex items-center gap-6">
-            <Wordmark />
-            <nav aria-label="main">
-              <span className="text-sm font-medium" aria-current="page">
-                {t("nav.today")}
-              </span>
-            </nav>
-          </div>
-          <div className="flex items-center gap-2">
-            <Preferences />
-            <Button variant="ghost" onClick={() => logout.mutate()} disabled={logout.isPending}>
-              {t("nav.logout")}
-            </Button>
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
+    <AppShell>
+      <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold">{t("today.title")}</h1>
           <p className="text-sm text-muted">
@@ -54,7 +27,21 @@ export function TodayPage() {
           </p>
         </div>
         <Card>
-          <p className="text-sm">{t("today.phaseNotice")}</p>
+          {profile.onboarding_completed ? (
+            <p className="text-sm">
+              {t("today.readyToChat", { name: profile.assistant_name })}{" "}
+              <Link to="/chat" className="text-accent underline">
+                {t("today.openChat")}
+              </Link>
+            </p>
+          ) : (
+            <p className="text-sm">
+              {t("today.onboardingNeeded")}{" "}
+              <Link to="/assistant" className="text-accent underline">
+                {t("today.openAssistant")}
+              </Link>
+            </p>
+          )}
         </Card>
         <Card>
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted">
@@ -71,7 +58,7 @@ export function TodayPage() {
             ))}
           </ul>
         </Card>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

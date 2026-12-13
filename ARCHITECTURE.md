@@ -1,8 +1,14 @@
 # SimAI Architecture
 
-Status: **Accepted (2026-12-14).** Implemented so far (Phase 1): `core`, `auth`, `vault`,
-`api` (health, setup, login/logout), the web shell, and the dev Compose stack.
-Everything else below is design, not yet implemented.
+Status: **Accepted (2026-12-14).** Implemented so far: Phase 1 (`core`, `auth`, `vault`,
+`api`, web shell, dev Compose stack) and Phase 2 (`llm` gateway, `harness`, `tools`,
+`policy` + approvals, `audit`, `chat`, `profile`, `notes`, `runtime` wiring; chat,
+assistant and activity pages). Runs execute inside the API process until the Phase 4
+worker exists (ADR-0012). Everything else below is design, not yet implemented.
+
+Import layers enforced by import-linter (higher may import lower, never the reverse):
+`api → runtime → chat → harness → notes → tools → policy | llm → audit →
+auth | vault | profile → core`.
 
 ## 1. Product definition
 

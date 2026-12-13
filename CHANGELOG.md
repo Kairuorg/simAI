@@ -17,3 +17,15 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   - Docker Compose dev stack (pgvector/PostgreSQL 18, Caddy), non-root, hardened containers.
   - CI workflow (SHA-pinned actions), Dependabot with cooldown, pre-commit hooks,
     gitleaks, zizmor, pip-audit, npm audit, license checks, Playwright E2E.
+- Phase 2 agent runtime (ADR-0012):
+  - Model gateway with Anthropic (official SDK, prompt caching, server-side refusal
+    fallback) and OpenAI-compatible (Ollama etc.) adapters, a TOML capability/price
+    catalog, retries, model fallback, a data-class ceiling per provider and a usage ledger.
+  - Harness: checkpointed runs, iteration/cost/daily/wall-clock budgets as hard stops,
+    repeat detector, cancellation, startup recovery.
+  - Tool registry and ToolExecutor with a deterministic, deny-by-default policy engine,
+    taint escalation, emergency stop, and hash-bound, single-use, expiring approvals.
+  - Append-only, hash-chained audit log (DB trigger + verification endpoint).
+  - Chat over SSE with resume; assistant onboarding (name + model); activity page
+    (cost, audit log, chain verification); notes tools.
+  - Migration 0002; 150 backend tests, 13 web unit tests, browser E2E with a local LLM stub.

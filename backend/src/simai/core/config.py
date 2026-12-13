@@ -1,13 +1,16 @@
 """Application settings loaded from SIMAI_* environment variables."""
 
+from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
 from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from simai.core.classification import DataClass
 
 
 class Environment(StrEnum):
@@ -37,6 +40,40 @@ class Settings(BaseSettings):
     session_absolute_ttl_hours: int = 24 * 30
     setup_token_ttl_minutes: int = 60
     log_level: str = "INFO"
+
+    # --- Model providers (Phase 2). Keys come from the environment, never from code. ---
+    # The conventional ANTHROPIC_API_KEY is accepted as well as SIMAI_ANTHROPIC_API_KEY.
+    anthropic_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SIMAI_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
+    )
+    anthropic_base_url: str | None = None
+    # Highest data class this provider may receive (configuring a cloud key is consent
+    # for personal data; confidential/restricted stay local unless raised explicitly).
+    anthropic_max_data_class: DataClass = DataClass.PERSONAL
+    # OpenAI-compatible endpoint, e.g. Ollama: http://host.docker.internal:11434/v1
+    openai_compat_base_url: str | None = None
+    openai_compat_api_key: SecretStr | None = None
+    openai_compat_max_data_class: DataClass = DataClass.PERSONAL
+    default_chat_model: str = "anthropic:claude-opus-5-5"
+    # Comma-separated model ids tried in order when the selected model fails.
+    chat_fallback_models: str = ""
+    model_connect_timeout_seconds: float = 10.0
+    # Maximum silence between streamed chunks before the call is treated as timed out.
+    model_read_timeout_seconds: float = 120.0
+
+    # --- Run budgets (hard limits enforced in code by the harness). ---
+    run_max_iterations: int = Field(default=8, ge=1, le=50)
+    run_max_cost_usd: Decimal = Field(default=Decimal("0.50"), ge=0)
+    daily_cost_limit_usd: Decimal = Field(default=Decimal("2.00"), ge=0)
+    run_wall_clock_seconds: int = Field(default=600, ge=10)
+    approval_ttl_minutes: int = Field(default=30, ge=1, le=7 * 24 * 60)
+    # Emergency stop: when true, every tool call is denied by the policy engine.
+    emergency_stop: bool = False
+
+    @property
+    def fallback_model_ids(self) -> list[str]:
+        return [m.strip() for m in self.chat_fallback_models.split(",") if m.strip()]
 
     @model_validator(mode="after")
     def _validate(self) -> "Settings":

@@ -30,7 +30,21 @@ from simai.vault.keyring import generate_key_line
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 PUBLIC_URL = "http://localhost:8080"
 ORIGIN = PUBLIC_URL
-TABLES = ("secrets", "sessions", "setup_tokens", "users")
+TABLES = (
+    "audit_log",
+    "notes",
+    "usage_ledger",
+    "approvals",
+    "tool_calls",
+    "runs",
+    "messages",
+    "conversations",
+    "assistant_profiles",
+    "secrets",
+    "sessions",
+    "setup_tokens",
+    "users",
+)
 
 
 def _db_url() -> str:

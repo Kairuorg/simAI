@@ -1,0 +1,23 @@
+# Default tool policy (security-model.md). Deny by default: any category or decision
+# not listed here is denied. Decisions: "allow", "require_approval", "deny".
+# These rules are evaluated in code by simai.policy.engine; the model never sees or
+# changes them.
+
+[categories]
+read_only = "allow"
+reversible_write = "allow"        # e.g. drafts and notes inside SimAI
+sensitive_read = "allow"          # reading an authorized integration
+external_comm = "require_approval"
+destructive = "require_approval"
+financial = "deny"
+privileged = "deny"
+
+# Once untrusted content (email, web, MCP output) has entered a run, these
+# categories need approval at any autonomy level. Escalation only: a tainted
+# rule can never loosen the category default.
+[tainted]
+external_comm = "require_approval"
+sensitive_read = "require_approval"
+
+# Per-tool overrides by tool name (can only be set by the owner, never by the agent).
+[tools]

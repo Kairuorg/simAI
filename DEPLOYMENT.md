@@ -1,6 +1,6 @@
 # Deployment
 
-Status: **local development only (Phase 1).** Production deployment (HTTPS, backups,
+Status: **local development only (Phases 1–2).** Production deployment (HTTPS, backups,
 VPS hardening) is Phase 9 and is not supported yet.
 
 ## Supported environments
@@ -35,3 +35,24 @@ Stop with `... down`; `... down -v` also deletes the database volume.
 
 With the stack running: `cd web && npm run dev` serves on http://127.0.0.1:5173 and
 proxies `/api` to the stack on :8080.
+
+## Model providers and budgets (Phase 2)
+
+Set these in `.env` (gitignored, `chmod 600`). Never put keys in code or commits.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | empty | Enables `anthropic:*` models. |
+| `SIMAI_OPENAI_COMPAT_BASE_URL` | dev: `http://host.docker.internal:11434/v1` | OpenAI-compatible server (Ollama). |
+| `SIMAI_DEFAULT_CHAT_MODEL` | `anthropic:claude-opus-5-5` | Used until the owner picks a model in onboarding. |
+| `SIMAI_CHAT_FALLBACK_MODELS` | empty | Comma-separated model ids tried after the chosen one. |
+| `SIMAI_DAILY_COST_LIMIT_USD` | `2.00` | Hard stop per UTC day (estimated cost). |
+| `SIMAI_RUN_MAX_COST_USD` | `0.50` | Hard stop per run. |
+| `SIMAI_RUN_MAX_ITERATIONS` | `8` | Model calls per run. |
+| `SIMAI_EMERGENCY_STOP` | `false` | `true` denies every tool call and hides all tools. |
+
+Restart the `api` service after changing them. Prices used for the cost estimate are in
+`backend/src/simai/llm/catalog.toml` (with their source); provider invoices are authoritative.
+
+Runs execute inside the `api` process in Phase 2: restarting `api` interrupts running
+runs (they are marked failed and never replayed).

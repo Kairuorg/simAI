@@ -1,6 +1,23 @@
 # Agent Harness Design
 
-Status: **Proposed (Phase 0)**.
+Status: **Accepted; partially implemented (Phase 2).** See ADR-0012 for what Phase 2
+implements and what it defers.
+
+## Implemented in Phase 2
+
+| Area | Implementation |
+|---|---|
+| States | `queued → executing ⇄ awaiting_approval → completed / failed / cancelled` (`simai.harness.state.RunStatus`). `preparing`, `planning`, `verifying`, `awaiting_event` and `paused` are not used yet. |
+| Execution | In the API process (`Harness.start`), one lock per run. Worker and leases arrive in Phase 4. |
+| Checkpoint | JSONB on `runs.checkpoint`: messages, pending tool results, iteration, sequence, repeat counters. |
+| Budgets | `SIMAI_RUN_MAX_ITERATIONS` (8), `SIMAI_RUN_MAX_COST_USD` (0.50), `SIMAI_DAILY_COST_LIMIT_USD` (2.00, UTC day), wall clock 600 s per segment. Checked before every model call; `max_tokens` capped to what the budget can pay; tools never run once the budget is spent. |
+| Tool calls | Persisted `proposed` first, validated (`extra=forbid`), policy-checked, `executing` committed before the handler runs, handler in a savepoint with a timeout. A non-idempotent timeout → `uncertain`. |
+| Approvals | `action_hash`-bound, single-use, 30 min TTL; reject/expire send an error result to the model; the run resumes. |
+| Loop safety | Repeat detector (3×), cancellation checked between steps and right after each model call, emergency stop (`SIMAI_EMERGENCY_STOP`). |
+| Recovery | On startup: `queued`/`executing` runs → `failed(interrupted)`; `executing` tool calls → `uncertain`. Nothing is replayed. |
+| Not yet | Context Engine and snapshots (Phase 3), plan step, verifier, `verify_outcome()` probes, `run_steps`/`policy_decisions` tables, token budgets. |
+
+The original design follows.
 
 The harness is SimAI's own execution engine. It does not use LangChain, LangGraph or
 CrewAI. The agent loop, state, and tool-execution control all live in `simai.harness`
@@ -14,7 +31,7 @@ budgets frozen at start:
 
 | Budget | Example default | On exceed |
 |---|---|---|
-| max_iterations | 12 | stop → `failed(budget_exceeded)` |
+| max_iterations | 8 (Phase 2 default) | stop → `failed(budget_exceeded)` |
 | max_tokens | per routing rule | stop |
 | max_cost (estimated) | per run / task / daily / monthly | stop, or ask the user to extend |
 | wall_clock | 10 min interactive, 60 min background | stop |

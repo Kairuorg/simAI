@@ -40,13 +40,23 @@ def redact_text(text: str) -> str:
     return text
 
 
+_COUNTER_KEYS = re.compile(r"(?i)(^|_)tokens$")
+
+
+def is_sensitive_key(key: str) -> bool:
+    """True for keys that name secrets. Token *counts* (e.g. ``input_tokens``) are not."""
+    return bool(_SENSITIVE_KEYS.search(key)) and not _COUNTER_KEYS.search(key)
+
+
 def redact_value(key: str, value: Any) -> Any:
-    if _SENSITIVE_KEYS.search(key):
+    if is_sensitive_key(key):
         return REDACTED
     if isinstance(value, str):
         return redact_text(value)
     if isinstance(value, dict):
         return {str(k): redact_value(str(k), v) for k, v in value.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    if isinstance(value, list):
+        return [redact_value(key, v) for v in value]  # pyright: ignore[reportUnknownVariableType]
     return value
 
 

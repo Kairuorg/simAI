@@ -9,7 +9,15 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 # Import every module's models so metadata is complete.
+import simai.audit.models
 import simai.auth.models
+import simai.chat.models
+import simai.harness.models
+import simai.llm.models
+import simai.notes.models
+import simai.policy.models
+import simai.profile.models
+import simai.tools.models
 import simai.vault.models  # noqa: F401
 from simai.core.db import Base
 

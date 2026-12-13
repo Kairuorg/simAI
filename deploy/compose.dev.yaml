@@ -12,6 +12,10 @@ services:
       # The api listens on 0.0.0.0 inside the container; the only published entry
       # point is Caddy on 127.0.0.1:8080, so this acknowledgement is safe here.
       SIMAI_ALLOW_INSECURE_BIND: "true"
+      # Local Ollama on the Mac host (free, used for development and as a fallback).
+      SIMAI_OPENAI_COMPAT_BASE_URL: ${SIMAI_OPENAI_COMPAT_BASE_URL:-http://host.docker.internal:11434/v1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   web:
     ports:

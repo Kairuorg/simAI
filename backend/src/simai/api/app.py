@@ -1,5 +1,7 @@
 """FastAPI application factory."""
 
+import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -12,11 +14,16 @@ from fastapi.responses import JSONResponse
 from simai import __version__
 from simai.api.middleware import OriginCheckMiddleware, SecurityHeadersMiddleware
 from simai.api.ratelimit import RateLimiter
+from simai.api.routes import activity, assistant, health
+from simai.api.routes import approvals as approval_routes
 from simai.api.routes import auth as auth_routes
-from simai.api.routes import health
+from simai.api.routes import chat as chat_routes
 from simai.auth import service as auth
 from simai.core.config import Environment, Settings, get_settings
 from simai.core.db import create_engine, create_sessionmaker
+from simai.llm.types import ChatProvider
+from simai.runtime import Runtime, build_runtime
+from simai.tools.spec import Tool
 from simai.vault.keyring import Keyring
 
 logger = logging.getLogger(__name__)
@@ -37,7 +44,34 @@ async def _announce_setup_code(app: FastAPI, settings: Settings) -> None:
         )
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+MAINTENANCE_INTERVAL_SECONDS = 30.0
+
+
+async def _maintenance(runtime: Runtime) -> None:
+    """Periodic housekeeping: expire overdue approvals and resume their runs."""
+    while True:
+        await asyncio.sleep(MAINTENANCE_INTERVAL_SECONDS)
+        try:
+            await runtime.harness.expire_approvals()
+        except Exception:
+            logger.exception("maintenance_failed")
+
+
+async def _close_providers(runtime: Runtime) -> None:
+    for provider in runtime.providers.values():
+        close = getattr(provider, "aclose", None)
+        if close is not None:
+            with contextlib.suppress(Exception):
+                await close()
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    providers: dict[str, ChatProvider] | None = None,
+    tools: tuple[Tool, ...] | None = None,
+) -> FastAPI:
+    """Build the app. ``providers``/``tools`` override the configured ones (tests only)."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -50,10 +84,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else:
             app.state.keyring = None
             logger.warning("SIMAI_MASTER_KEY_FILE not set: secret storage is disabled")
+        runtime = (
+            build_runtime(settings, app.state.sessionmaker, providers=providers, tools=tools)
+            if tools is not None
+            else build_runtime(settings, app.state.sessionmaker, providers=providers)
+        )
+        app.state.runtime = runtime
+        if not runtime.providers:
+            logger.warning(
+                "No model provider configured: "
+                "set ANTHROPIC_API_KEY or SIMAI_OPENAI_COMPAT_BASE_URL"
+            )
+        if settings.emergency_stop:
+            logger.warning("EMERGENCY STOP is active: all tool calls are denied")
+        interrupted = await runtime.harness.recover()
+        if interrupted:
+            logger.warning("Marked %d interrupted runs as failed", interrupted)
         await _announce_setup_code(app, settings)
+        maintenance = asyncio.create_task(_maintenance(runtime), name="maintenance")
         try:
             yield
         finally:
+            maintenance.cancel()
+            await runtime.harness.shutdown()
+            await _close_providers(runtime)
             await engine.dispose()
 
     app = FastAPI(
@@ -95,6 +149,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth_routes.router)
+    app.include_router(assistant.router)
+    app.include_router(chat_routes.router)
+    app.include_router(approval_routes.router)
+    app.include_router(activity.router)
 
     app.add_middleware(OriginCheckMiddleware, allowed_origin=settings.public_origin)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.cookie_secure)

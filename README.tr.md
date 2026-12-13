@@ -2,7 +2,7 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Durum: Faz 1 — temel altyapı (pre-alpha).** Yalnızca "Mevcut özellikler"
+> **Durum: Faz 2 — ajan çalışma zamanı (pre-alpha).** Yalnızca "Mevcut özellikler"
 > başlığındaki işlevler var. Geri kalan her şey *planlanan* tasarımdır.
 
 [English README](README.md)
@@ -24,10 +24,19 @@ Apple Silicon macOS ve Docker Desktop üzerinde test edildi:
 - Tek seferlik kurulum koduyla korunan ilk kurulum ve tek sahip hesabı
 - Sunucu tarafı oturumlarla giriş/çıkış; CSRF koruması ve hız sınırı
 - Şifreli kimlik bilgisi kasası (yalnızca backend'de; henüz hiçbir özellik kullanmıyor)
-- Türkçe/İngilizce, açık/koyu temalı web arayüzü iskeleti ve yer tutucu "Bugün" sayfası
+- Türkçe/İngilizce, açık/koyu temalı web arayüzü: sohbet, asistan ayarları ve etkinlik sayfası
+- Anthropic Claude ya da Ollama gibi yerel, OpenAI uyumlu bir sunucu üzerinden akışlı
+  (SSE) sohbet; asistana ad verme ve model seçme adımı
+- Yeniden deneme, yedek modele geçiş, sağlayıcı başına veri sınıfı sınırı ve maliyet
+  kaydı içeren model geçidi
+- Kesin bütçe durdurmaları: çalışma başına adım, çalışma başına maliyet, günlük maliyet
+- Deterministik politika motoru arkasındaki araçlar: izin verilir, engellenir ya da
+  onayın beklenir (onaylar tam olarak o eyleme bağlıdır, tek kullanımlıktır ve süresi dolar)
+- Küçük bir not aracı seti (oluştur, listele, sil; silme onay ister)
+- Her model ve araç çağrısı için yalnızca eklemeli, hash zincirli ve doğrulanabilir denetim kaydı
 - Docker Compose geliştirme ortamı, CI yapılandırması ve güvenlik kontrolleri
 
-Henüz yapay zeka özelliği yok. Bkz. [ROADMAP.md](ROADMAP.md).
+Henüz kalıcı hafıza ve proaktif davranış yok. Bkz. [ROADMAP.md](ROADMAP.md).
 
 ## Hızlı başlangıç (yalnızca yerel geliştirme)
 

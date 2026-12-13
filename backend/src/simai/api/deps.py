@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from simai.api.middleware import SAFE_METHODS
 from simai.auth import service as auth
 from simai.core.config import Settings
+from simai.runtime import Runtime
 
 CSRF_HEADER = "X-CSRF-Token"
 
@@ -34,7 +35,12 @@ async def get_db(request: Request) -> AsyncGenerator[AsyncSession]:
         yield session
 
 
+def get_runtime(request: Request) -> Runtime:
+    return request.app.state.runtime
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
+RuntimeDep = Annotated[Runtime, Depends(get_runtime)]
 DbDep = Annotated[AsyncSession, Depends(get_db)]
 
 
@@ -43,6 +49,10 @@ def session_policy(settings: Settings) -> auth.SessionPolicy:
         idle_ttl=timedelta(hours=settings.session_idle_ttl_hours),
         absolute_ttl=timedelta(hours=settings.session_absolute_ttl_hours),
     )
+
+
+def api_error(status_code: int, error: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail={"error": error, "message": message})
 
 
 def unauthorized() -> HTTPException:

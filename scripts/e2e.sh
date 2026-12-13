@@ -13,8 +13,22 @@ export SIMAI_MASTER_KEY_PATH="${workdir}/master.key"
 (cd backend && PYTHONPATH=src uv run --quiet python -m simai gen-master-key) > "${SIMAI_MASTER_KEY_PATH}"
 chmod 600 "${SIMAI_MASTER_KEY_PATH}"
 
+# Model provider: a deterministic local stub (backend/tests/support/llm_stub.py).
+# E2E never uses a real provider or a paid API key.
+export ANTHROPIC_API_KEY=""
+stub_port="${SIMAI_E2E_STUB_PORT:-18434}"
+export SIMAI_OPENAI_COMPAT_BASE_URL="http://host.docker.internal:${stub_port}/v1"
+export SIMAI_DEFAULT_CHAT_MODEL="openai_compat:qwen3.5:4b"
+(cd backend && exec uv run --quiet python tests/support/llm_stub.py "${stub_port}") &
+stub_pid=$!
+
 dc() { docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml "$@"; }
-cleanup() { dc down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "${workdir}"; }
+cleanup() {
+  kill "${stub_pid}" >/dev/null 2>&1 || true
+  pkill -f "tests/support/llm_stub.py ${stub_port}" >/dev/null 2>&1 || true
+  dc down -v --remove-orphans >/dev/null 2>&1 || true
+  rm -rf "${workdir}"
+}
 trap cleanup EXIT
 
 dc up -d --build --wait
