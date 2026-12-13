@@ -1,0 +1,117 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: jobs only read the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# All actions are pinned to full commit SHAs (ADR-0008). Update via Dependabot.
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+        env:
+          POSTGRES_USER: simai
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: simai_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U simai -d simai_test"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
+          enable-cache: false
+      - run: uv sync --frozen
+      - run: uv run ruff format --check src tests tools
+      - run: uv run ruff check src tests tools
+      - run: uv run pyright
+      - run: PYTHONPATH=src uv run lint-imports
+      - run: uv run pytest -q
+        env:
+          SIMAI_TEST_DATABASE_URL: postgresql+asyncpg://simai:ci-only-password@127.0.0.1:5432/simai_test
+      - name: Dependency vulnerability audit
+        run: |
+          uv export --frozen --all-groups --no-emit-project --format requirements.txt -o "$RUNNER_TEMP/req.txt"
+          uv run pip-audit -r "$RUNNER_TEMP/req.txt" --no-deps --disable-pip --strict
+      - name: License check (runtime dependencies)
+        run: |
+          UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/runtime-venv" uv sync --frozen --no-dev
+          "$RUNNER_TEMP/runtime-venv/bin/python" tools/check_licenses.py
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+      - run: npm ci --ignore-scripts
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=low
+      - run: node scripts/check-licenses.mjs
+
+  security:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # scan the full Git history, not only the working tree
+          persist-credentials: false
+      - name: gitleaks (full history)
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --no-banner --redact --log-opts=--all
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
+          enable-cache: false
+      - name: zizmor (GitHub Actions security lint)
+        run: uvx zizmor@1.33.1 --persona=regular .github/workflows
+
+  e2e:
+    runs-on: ubuntu-24.04
+    needs: [backend, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
+          enable-cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: web/.nvmrc
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: ./scripts/e2e.sh

@@ -2,10 +2,8 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Durum: Faz 0 — mimari ve planlama.** Henüz çalıştırılabilir kod yok.
-> Aşağıdaki her şey *planlanan* tasarımı anlatır. "Mevcut özellikler" başlığı
-> altında, geçen testlerle birlikte görünene kadar hiçbir özellik tamamlanmış
-> ya da destekleniyor kabul edilmemelidir.
+> **Durum: Faz 1 — temel altyapı (pre-alpha).** Yalnızca "Mevcut özellikler"
+> başlığındaki işlevler var. Geri kalan her şey *planlanan* tasarımdır.
 
 [English README](README.md)
 
@@ -21,7 +19,24 @@ kopyası değildir.
 
 ## Mevcut özellikler
 
-Henüz yok. Bkz. [ROADMAP.md](ROADMAP.md).
+Apple Silicon macOS ve Docker Desktop üzerinde test edildi:
+
+- Tek seferlik kurulum koduyla korunan ilk kurulum ve tek sahip hesabı
+- Sunucu tarafı oturumlarla giriş/çıkış; CSRF koruması ve hız sınırı
+- Şifreli kimlik bilgisi kasası (yalnızca backend'de; henüz hiçbir özellik kullanmıyor)
+- Türkçe/İngilizce, açık/koyu temalı web arayüzü iskeleti ve yer tutucu "Bugün" sayfası
+- Docker Compose geliştirme ortamı, CI yapılandırması ve güvenlik kontrolleri
+
+Henüz yapay zeka özelliği yok. Bkz. [ROADMAP.md](ROADMAP.md).
+
+## Hızlı başlangıç (yalnızca yerel geliştirme)
+
+```bash
+./scripts/dev-init.sh
+docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.dev.yaml up -d --build --wait
+```
+
+Ardından http://localhost:8080 adresini aç ve `api` loglarında yazan kurulum kodunu gir.
 
 ## Planlanan yetenekler (geliştirilmedi)
 

@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Provisional SimAI palette: neutral, low-contrast chrome, one warm accent.
+   Final brand identity is pending owner approval (see docs/design/brand-options.md). */
+@theme {
+  --color-bg: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-border: #e4e3de;
+  --color-text: #17181c;
+  --color-muted: #6b6c72;
+  --color-accent: #b7832a;
+  --color-accent-contrast: #ffffff;
+  --color-danger: #b42318;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+[data-theme="dark"] {
+  --color-bg: #0f1115;
+  --color-surface: #16181d;
+  --color-border: #2a2d34;
+  --color-text: #e8e6df;
+  --color-muted: #9a9ba1;
+  --color-accent: #d9a441;
+  --color-accent-contrast: #14161b;
+  --color-danger: #f97066;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

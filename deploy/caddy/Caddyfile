@@ -1,0 +1,32 @@
+# Development / local Caddyfile: plain HTTP on :8080, published on 127.0.0.1 only.
+# The production Caddyfile (automatic HTTPS) arrives in Phase 9.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Cross-Origin-Opener-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# API responses carry their own stricter CSP (default-src 'none'); this one is for the SPA.
+	handle {
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

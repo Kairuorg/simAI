@@ -1,0 +1,23 @@
+# Local development overrides. Every published port binds to 127.0.0.1 only.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${SIMAI_DB_PORT:-55432}:5432"   # host 5432 is often taken by a local Postgres
+    volumes:
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+    networks: [backend, devdb]
+
+  api:
+    environment:
+      # The api listens on 0.0.0.0 inside the container; the only published entry
+      # point is Caddy on 127.0.0.1:8080, so this acknowledgement is safe here.
+      SIMAI_ALLOW_INSECURE_BIND: "true"
+
+  web:
+    ports:
+      - "127.0.0.1:${SIMAI_WEB_PORT:-8080}:8080"
+
+networks:
+  # The base 'backend' network is internal (no published ports possible);
+  # this extra network exists only so the dev DB port can be published.
+  devdb: {}

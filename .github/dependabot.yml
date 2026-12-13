@@ -1,0 +1,20 @@
+version: 2
+# Cooldown: do not propose versions until they have been public for a while
+# (supply-chain hygiene, ADR-0008). Security updates are not delayed.
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 14 }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    cooldown: { default-days: 14 }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 14 }
+  - package-ecosystem: docker
+    directories: [/backend, /web]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 14 }

@@ -1,0 +1,55 @@
+"""Command-line entry point: ``python -m simai <command>``."""
+
+import argparse
+import sys
+
+import uvicorn
+from pydantic import ValidationError
+
+from simai.core.config import ConfigError, check_bind_safety, get_settings
+from simai.core.logging import configure_logging
+from simai.vault.keyring import generate_key_line
+
+
+def _serve() -> int:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    check_bind_safety(settings)
+    uvicorn.run(
+        "simai.api.app:create_app",
+        factory=True,
+        host=settings.bind_host,
+        port=settings.bind_port,
+        workers=1,  # setup code and rate limiter are per-process (see ADR-0004)
+        log_config=None,
+        server_header=False,
+    )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="simai")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("serve", help="Run the API server")
+    sub.add_parser("gen-master-key", help="Print a new master key line (version 1)")
+    sub.add_parser("check-config", help="Validate configuration and exit")
+    args = parser.parse_args(argv)
+
+    try:
+        if args.command == "serve":
+            return _serve()
+        if args.command == "gen-master-key":
+            print(generate_key_line(1))
+            return 0
+        if args.command == "check-config":
+            check_bind_safety(get_settings())
+            print("configuration ok")
+            return 0
+    except (ConfigError, ValidationError) as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -45,8 +45,20 @@ system-level packages.
 6. Update docs and ADRs when behaviour or decisions change.
 
 ## Commands
-Not available yet (Phase 1 will add them here: `uv run pytest`, `uv run ruff check`,
-`docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml up`, etc.).
+See TESTING.md and DEPLOYMENT.md. The most common ones:
+- Dev stack: `./scripts/dev-init.sh` then
+  `docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.dev.yaml up -d --build --wait`
+- Backend checks (in `backend/`): `uv run ruff check src tests`, `uv run pyright`,
+  `PYTHONPATH=src uv run lint-imports`, `SIMAI_TEST_DATABASE_URL=... uv run pytest -q`
+- Frontend checks (in `web/`, Node 24 first on PATH): `npm run lint && npm run typecheck && npm test`
+- E2E: `./scripts/e2e.sh`
+- New migration: write it by hand in `backend/migrations/versions/`; the
+  `test_models_match_migrations` test must pass.
+
+## Environment notes
+- On the owner's Mac, `node` on PATH is Node 20 (EOL). Use `/opt/homebrew/opt/node/bin` (Node 24).
+- Host port 5432 is taken by a local Postgres; the dev DB is on 127.0.0.1:55432.
+- Python 3.13 skips macOS-hidden `.pth` files; see TESTING.md.
 
 ## Definition of Done
 Real implementation · tests written and passing (commands shown) · security controls

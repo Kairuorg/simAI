@@ -1,0 +1,102 @@
+# SimAI base Compose file. Use together with compose.dev.yaml (local) or,
+# from Phase 9, compose.prod.yaml. Run from the repository root:
+#   docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml up -d --build
+name: simai
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    environment:
+      POSTGRES_USER: simai
+      POSTGRES_DB: simai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/dev-init.sh first}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks: [backend]
+    security_opt:
+      - no-new-privileges:true
+    # The entrypoint starts as root and drops to the postgres user; it needs these.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U simai -d simai"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *hardening
+    build: ../backend
+    image: simai-backend:dev
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      SIMAI_DATABASE_URL: postgresql+asyncpg://simai:${POSTGRES_PASSWORD}@postgres:5432/simai
+    networks: [backend]
+    read_only: true
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *hardening
+    image: simai-backend:dev
+    environment:
+      SIMAI_ENV: ${SIMAI_ENV:-dev}
+      SIMAI_DATABASE_URL: postgresql+asyncpg://simai:${POSTGRES_PASSWORD}@postgres:5432/simai
+      SIMAI_PUBLIC_URL: ${SIMAI_PUBLIC_URL:-http://localhost:8080}
+      SIMAI_BIND_HOST: 0.0.0.0
+      SIMAI_MASTER_KEY_FILE: /run/simai/master.key
+    volumes:
+      - ${SIMAI_MASTER_KEY_PATH:-../data/secrets/master.key}:/run/simai/master.key:ro
+    networks: [backend, frontend]
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health/ready', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  web:
+    <<: *hardening
+    build:
+      context: ../web
+      additional_contexts:
+        caddyconf: ./caddy
+    image: simai-web:dev
+    user: "65534:65534"
+    networks: [frontend]
+    read_only: true
+    tmpfs: [/tmp, /data, /config]
+    environment:
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+networks:
+  backend:
+    internal: true   # Postgres is never reachable from outside Docker
+  frontend: {}
+
+volumes:
+  pgdata: {}

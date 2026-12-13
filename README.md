@@ -2,10 +2,8 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Status: Phase 0 — architecture & planning.** There is no runnable code yet.
-> Everything below describes the *intended* design. Nothing in this repository
-> should be read as an implemented or supported feature until it appears under
-> "Current features" with passing tests.
+> **Status: Phase 1 — foundation (pre-alpha).** Only the features listed under
+> "Current features" exist. Everything else describes the *intended* design.
 
 [Türkçe README](README.tr.md)
 
@@ -19,7 +17,15 @@ of any AI company's product (including OpenAI, Anthropic, or Google).
 
 ## Current features
 
-None yet. See [ROADMAP.md](ROADMAP.md).
+Tested on Apple Silicon macOS with Docker Desktop:
+
+- First-run setup protected by a one-time setup code; a single owner account
+- Login/logout with server-side sessions, CSRF protection and rate limiting
+- An encrypted credential vault (backend only; not yet used by any feature)
+- A web shell (Turkish/English, light/dark) showing a placeholder "Today" page
+- A Docker Compose development stack, CI configuration, and security checks
+
+There are no AI features yet. See [ROADMAP.md](ROADMAP.md).
 
 ## Planned capabilities (not implemented)
 
@@ -58,9 +64,16 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) and [docs/adr](docs/adr).
 
 See [SECURITY.md](SECURITY.md), [THREAT_MODEL.md](THREAT_MODEL.md), [PRIVACY.md](PRIVACY.md).
 
-## Quick start
+## Quick start (local development only)
 
-Not available yet (planned for Phase 1).
+See [DEPLOYMENT.md](DEPLOYMENT.md):
+
+```bash
+./scripts/dev-init.sh
+docker compose --env-file .env -f deploy/compose.yaml -f deploy/compose.dev.yaml up -d --build --wait
+```
+
+Then open http://localhost:8080 and enter the setup code printed in the `api` logs.
 
 ## License
 

@@ -1,10 +1,11 @@
 # Roadmap
 
-Current phase: **Phase 0 — architecture & planning (complete, awaiting approval)**.
+Current phase: **Phase 1 — foundation (complete, awaiting owner approval for Phase 2)**.
+Phase 0 (architecture & planning) was approved on 2026-12-14.
 Each phase ends with a report and requires explicit owner approval before the next
 one starts.
 
-## Phase 1 — Foundation
+## Phase 1 — Foundation ✅ (see docs/phase-1-report.md)
 Repo tooling (uv, pre-commit), Vite skeleton, dev Docker Compose, Postgres + pgvector,
 Alembic, auth with setup token, encrypted secrets, i18n scaffolding (tr/en), CI
 (ruff, pyright, pytest, eslint, gitleaks, osv-scanner/pip-audit, zizmor, SHA-pinned

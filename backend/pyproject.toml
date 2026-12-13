@@ -1,0 +1,93 @@
+[project]
+name = "simai"
+version = "0.1.0.dev0"
+description = "SimAI - self-hosted, proactive personal AI agent platform"
+requires-python = ">=3.13,<3.15"
+# License intentionally omitted: pending owner decision (see docs/phase-0-report.md).
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "pydantic-settings",
+    "sqlalchemy[asyncio]",
+    "asyncpg",
+    "alembic",
+    "argon2-cffi",
+    "cryptography",
+    "email-validator",
+    "tzdata",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "httpx",
+    "ruff",
+    "pyright",
+    "import-linter",
+    "pip-audit",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/simai"]
+
+[tool.uv]
+# Supply-chain cooldown: ignore releases newer than this date (ADR-0008).
+# Bump deliberately when updating dependencies.
+exclude-newer = "2026-11-30T00:00:00Z"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "SIM", "RUF", "PL", "N"]
+ignore = ["PLR0913", "PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "PLR2004", "ASYNC240"]
+"migrations/**" = ["N999"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.13"
+typeCheckingMode = "standard"
+strict = ["src"]
+venvPath = "."
+venv = ".venv"
+reportMissingTypeStubs = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+# Do not rely on the editable-install .pth (macOS may flag it hidden; Python 3.13+ skips those).
+pythonpath = ["src", "."]
+filterwarnings = ["error"]
+markers = [
+    "integration: requires a PostgreSQL database (SIMAI_TEST_DATABASE_URL)",
+]
+
+[tool.importlinter]
+root_package = "simai"
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture: api on top, core at the bottom"
+type = "layers"
+layers = [
+    "simai.api",
+    "simai.auth | simai.vault",
+    "simai.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain modules are independent of each other"
+type = "independence"
+modules = ["simai.auth", "simai.vault"]

@@ -1,6 +1,8 @@
 # SimAI Architecture
 
-Status: **Proposed (Phase 0)**. Nothing here is implemented yet.
+Status: **Accepted (2026-12-14).** Implemented so far (Phase 1): `core`, `auth`, `vault`,
+`api` (health, setup, login/logout), the web shell, and the dev Compose stack.
+Everything else below is design, not yet implemented.
 
 ## 1. Product definition
 
@@ -39,6 +41,8 @@ out into its own service.
 | `harness` | Agent Harness | run state machine, budgets, checkpoints, verification |
 | `context` | Context Engine | context assembly, ranking, token budgeting, data-class gate, snapshots |
 | `memory` | Memory Engine | storage, hybrid retrieval, candidates, consolidation |
+| `auth` | User Profile (partial) | owner account, setup code, sessions, CSRF (ADR-0011) |
+| `vault` | Integration Manager (credentials) | AES-256-GCM encrypted secrets, key rotation |
 | `tools` | Tool Registry | tool declarations, schema validation, `ToolExecutor` (the policy boundary) |
 | `policy` | Permission and Approval Engines | rules, decisions, parameter-bound approvals, taint |
 | `jobs` | Task queue and scheduler | durable Postgres queue, leases, cron schedules |

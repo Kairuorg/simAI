@@ -1,0 +1,27 @@
+# Install: pre-commit install   (hooks are pinned to commit SHAs)
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
+    hooks:
+      - id: gitleaks-docker
+  - repo: local
+    hooks:
+      # Use the project's locked ruff (same version as CI), not a separately pinned copy.
+      - id: ruff-check
+        name: ruff check (backend)
+        entry: bash -c 'cd backend && uv run --frozen ruff check src tests tools'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+      - id: ruff-format
+        name: ruff format --check (backend)
+        entry: bash -c 'cd backend && uv run --frozen ruff format --check src tests tools'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+      - id: no-env-files
+        name: block committing .env / key files
+        entry: "Refusing to commit secrets-like files"
+        language: fail
+        files: '(^|/)(\.env(\..*)?|.*\.(pem|key|p12|pfx))$'
+        exclude: '(^|/)\.env\.example$'
