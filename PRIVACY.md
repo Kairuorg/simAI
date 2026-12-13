@@ -1,0 +1,47 @@
+# Privacy
+
+Status: **Draft (Phase 0)**. Describes intended behaviour.
+
+## Defaults
+
+- No mandatory telemetry. No data is sent to any central SimAI service (none exists).
+- Conversations are not sent to third-party analytics.
+- Optional observability exporters (OTel, Langfuse) are off by default and need
+  explicit opt-in.
+- API keys and OAuth tokens are never logged.
+
+## Self-hosted ≠ fully local
+
+If you configure a cloud LLM provider, the context SimAI builds for a request
+(which may include memory, email or calendar content) is sent to that provider and
+is subject to its terms. SimAI will:
+
+- show, per model endpoint, which data classes may be sent to it (`max_data_class`);
+- record, per run, which sources were included (IDs only) and which endpoint was used;
+- let you route `confidential`/`restricted` data only to local models (e.g. Ollama), or nowhere.
+
+## Data classes
+
+`public`, `internal`, `personal`, `confidential`, `restricted`.
+
+## Retention (defaults, configurable)
+
+| Data | Default retention |
+|---|---|
+| Conversations | until deleted by the user |
+| Memory | until deleted, or until `expires_at` |
+| Audit log | 180 days |
+| Raw tool payloads | 30 days |
+| Backups | 14 days rolling |
+
+## Deletion
+
+Memory deletion removes the record, its versions, embeddings and entity links in one
+transaction. **Copies in backups persist until those backups expire** (14 days by
+default). Restoring an old backup can bring back deleted data; the restore
+procedure will warn about this.
+
+## Export
+
+Memory, conversations, goals and audit history can be exported as JSON (memory
+also as Markdown).

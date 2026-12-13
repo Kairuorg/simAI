@@ -1,0 +1,67 @@
+# --- Secrets & environment (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.age
+secrets/
+master.key
+credentials*.json
+client_secret*.json
+token*.json
+
+# --- Personal / runtime data (never commit) ---
+data/
+backups/
+*.dump
+*.sql.gz
+*.db
+*.sqlite
+*.sqlite3
+artifacts/
+storage/
+uploads/
+logs/
+*.log
+exports/
+
+# --- Claude Code / agent personal state ---
+.claude/settings.local.json
+.claude/projects/
+.claude/todos/
+.claude/sessions/
+CLAUDE.local.md
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyright/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# --- Node / frontend ---
+node_modules/
+web/dist/
+.vite/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp

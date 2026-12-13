@@ -1,0 +1,60 @@
+# Roadmap
+
+Current phase: **Phase 0 — architecture & planning (complete, awaiting approval)**.
+Each phase ends with a report and requires explicit owner approval before the next
+one starts.
+
+## Phase 1 — Foundation
+Repo tooling (uv, pre-commit), Vite skeleton, dev Docker Compose, Postgres + pgvector,
+Alembic, auth with setup token, encrypted secrets, i18n scaffolding (tr/en), CI
+(ruff, pyright, pytest, eslint, gitleaks, osv-scanner/pip-audit, zizmor, SHA-pinned
+Actions), import-linter contracts.
+**Accept:** `docker compose up` → health green; login/logout E2E; CI green; gitleaks
+clean; non-root containers.
+
+## Phase 2 — Agent runtime
+Model gateway (Anthropic + OpenAI-compatible adapters, capability registry, timeouts,
+retries, fallback, usage ledger), harness, tool registry, ToolExecutor + policy,
+approvals, audit, SSE chat.
+**Accept:** runtime failure scenarios covered with a mock provider; real chat via
+Ollama; approval reject/expire/param-change tests; hard stop on budget exceed.
+
+## Phase 3 — Memory
+Memory schema, embeddings, hybrid retrieval, Context Engine + snapshots, memory UI
+(list/search/edit/delete/export), candidate approval.
+**Accept:** retrieval@k threshold on the synthetic golden set; deletion removes
+embeddings (test); contradiction detection test.
+
+## Phase 4 — Proactive
+Jobs (SKIP LOCKED, leases), scheduler (leader lock), events + dedupe, rules, goals,
+in-app notifications, run recovery.
+**Accept:** kill the worker → run resumes; duplicate event → single job; quiet-hours
+test; full chain E2E with a test-only fake calendar adapter.
+
+## Phase 5 — First integration → **MVP-α**
+OAuth framework (refresh, revoke, health), Google Calendar read-only, Daily Briefing workflow.
+**Accept:** daily briefing E2E against an owner-approved test account; token-expiry
+scenario; complete audit trail.
+
+## Phase 6 — **MVP-β**
+Gmail read-only, quote follow-up workflow (drafts inside SimAI only), basic workflow
+engine (sequential, conditional, approval steps), Web Push, RSS, remote MCP (Streamable HTTP).
+**Accept:** email prompt-injection tests pass; follow-up produces drafts only.
+
+## Phase 7 — Hardening & evaluation
+Red-team suite, privilege-escalation and exfiltration tests, TOTP/passkeys, load and
+resource measurement, cost report.
+
+## Phase 8 — Public repository preparation
+License decision (owner), README with screenshots, CONTRIBUTING, CODE_OF_CONDUCT,
+full-history secret scan, dependency and license audit, clean-install test.
+
+## Phase 9 — Production deployment (owner approval required)
+compose.prod, Caddy HTTPS, encrypted backups + restore drill, upgrade/rollback docs,
+PWA validation, smoke tests.
+
+## Phase 10+ — Later
+Google Drive, GitHub, artifact manager, advanced consolidation, browser worker,
+advanced workflow engine (natural-language → workflow), stdio MCP sandbox, more
+evaluation integrations. Phase 11 (macOS Companion) only with explicit approval.
+Phase 12 (multi-user, enterprise) is out of MVP scope.

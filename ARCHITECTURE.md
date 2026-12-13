@@ -1,0 +1,110 @@
+# SimAI Architecture
+
+Status: **Proposed (Phase 0)**. Nothing here is implemented yet.
+
+## 1. Product definition
+
+SimAI is a self-hosted personal agent workspace. It learns about its user over time
+through *approved* memory, tracks long-running goals, and can start work on its own
+from schedules or external events. Every action passes through a deterministic
+policy engine, is approved when risky, and is written to an audit log.
+
+It is **not** a general chatbot, a RAG demo, or a Zapier clone.
+
+## 2. Style: modular monolith
+
+- One Python package, `simai`, with one subpackage per module. Module boundaries are
+  enforced in CI with `import-linter` contracts rather than by splitting into many
+  separately versioned packages (see [ADR-0001](docs/adr/0001-modular-monolith.md)).
+- One backend Docker image, run in three roles:
+  - `api` — FastAPI: auth, REST, SSE streaming
+  - `worker` — agent runs, jobs, integration calls
+  - `scheduler` — cron and trigger evaluation. Single active instance, enforced
+    with a Postgres advisory-lock leader election.
+- `web` — a static Vite + React PWA, served by Caddy ([ADR-0002](docs/adr/0002-frontend-vite-spa.md))
+- `postgres` — PostgreSQL with pgvector. This is the only stateful service in the MVP:
+  no Redis ([ADR-0003](docs/adr/0003-postgres-job-queue.md), [ADR-0004](docs/adr/0004-no-redis-in-mvp.md))
+- `caddy` — reverse proxy with automatic HTTPS ([ADR-0007](docs/adr/0007-caddy-reverse-proxy.md))
+
+**Rule:** a module never reads or writes another module's tables. Modules talk only
+through service interfaces or versioned events, so any of them can later be split
+out into its own service.
+
+## 3. Module map
+
+| Subpackage | Logical modules | Responsibility |
+|---|---|---|
+| `core` | — | config, IDs (UUIDv7), clock, errors, versioned event schemas |
+| `llm` | Model Gateway | provider adapters, capability registry, routing, fallback, usage and cost ledger |
+| `harness` | Agent Harness | run state machine, budgets, checkpoints, verification |
+| `context` | Context Engine | context assembly, ranking, token budgeting, data-class gate, snapshots |
+| `memory` | Memory Engine | storage, hybrid retrieval, candidates, consolidation |
+| `tools` | Tool Registry | tool declarations, schema validation, `ToolExecutor` (the policy boundary) |
+| `policy` | Permission and Approval Engines | rules, decisions, parameter-bound approvals, taint |
+| `jobs` | Task queue and scheduler | durable Postgres queue, leases, cron schedules |
+| `proactive` | Proactive Engine, Event Bus, Goal Manager | event intake, dedupe, deterministic rules, goals |
+| `tasks` | Task Manager | task lifecycle, dependencies |
+| `workflows` | Workflow Engine | deterministic workflow definitions and runs |
+| `integrations` | Integration Manager, MCP Gateway | OAuth and credentials, Google, RSS, web fetch, MCP |
+| `notify` | Notification Engine | in-app, web push, email, dedupe, quiet hours |
+| `audit` | Audit and Observability | append-only audit log, OTel traces, structured logs |
+| `evals` | Evaluation Engine | evaluation adapter interface, scenario runners |
+| `api` | UI backend | HTTP layer; calls service interfaces only |
+
+The User Profile Manager and Artifact Manager start as small services under
+`core` and `api`.
+
+## 4. Component interaction
+
+```
+[PWA] --HTTPS(cookie session)--> [Caddy] --> [api]
+  api: writes commands, enqueues jobs (same transaction), streams via SSE (LISTEN/NOTIFY)
+[scheduler] -> events table (dedupe) -> rules -> jobs table
+[worker] leases jobs (SELECT ... FOR UPDATE SKIP LOCKED), then:
+   proactive.rules -> harness.run
+       -> context.build (memory.retrieve, goals, profile, conversation)
+       -> llm.gateway.call (data-class gate, budget check, usage ledger)
+       -> tools.executor.execute -> policy.evaluate -> [approval?] -> integration / mcp
+       -> verify -> memory.propose -> notify -> audit
+```
+
+## 5. Repository layout (proposed)
+
+```
+backend/   pyproject.toml, uv.lock, src/simai/<modules>, migrations/, tests/{unit,integration,security,evals}
+web/       Vite + React + TypeScript + Tailwind + shadcn/ui, i18n (tr default, en)
+deploy/    compose.yaml, compose.dev.yaml, compose.prod.yaml, caddy/, scripts/{backup,restore}.sh
+evals/     datasets/ (synthetic only)
+examples/  docs/{architecture,adr,integrations,deployment,security}  .github/
+```
+
+## 6. Key design documents
+
+- [AGENT_HARNESS.md](AGENT_HARNESS.md) — run lifecycle, idempotency, recovery
+- [PROACTIVE_ENGINE.md](PROACTIVE_ENGINE.md) — event lifecycle, rules, autonomy levels
+- [MEMORY_DESIGN.md](MEMORY_DESIGN.md) — memory model, retrieval, deletion
+- [docs/architecture/context-engine.md](docs/architecture/context-engine.md)
+- [docs/architecture/data-model.md](docs/architecture/data-model.md)
+- [docs/architecture/event-schemas.md](docs/architecture/event-schemas.md)
+- [docs/architecture/security-model.md](docs/architecture/security-model.md)
+- [THREAT_MODEL.md](THREAT_MODEL.md)
+
+## 7. Technology choices (proposed)
+
+| Area | Choice | ADR |
+|---|---|---|
+| Backend | Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic, asyncpg | 0001, 0008 |
+| Data | PostgreSQL 17/18 + pgvector; Postgres FTS (`turkish`/`english`) | 0003, 0010 |
+| Jobs | Own Postgres queue (`SKIP LOCKED`, leases, `LISTEN/NOTIFY`) | 0003 |
+| LLM | Own thin adapters (Anthropic, OpenAI-compatible) + YAML capability registry; no LiteLLM in process | 0005 |
+| Frontend | Vite + React + TS, Tailwind, shadcn/ui, TanStack Router/Query, PWA | 0002 |
+| Streaming | SSE | 0006 |
+| Proxy | Caddy | 0007 |
+| Tooling | uv, ruff, pyright, pytest, eslint, prettier, Playwright, gitleaks, osv-scanner, zizmor | 0008 |
+| Agent orchestration | Custom. No LangChain, LangGraph or CrewAI. | — |
+
+## 8. Things deliberately *not* in the MVP
+
+Microservices · one package per module · Redis + Celery + Beat · a general workflow
+DSL · a graph database · Kafka/NATS · multi-user and multi-tenant support · a
+browser automation worker · the macOS companion.
