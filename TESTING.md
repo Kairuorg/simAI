@@ -60,6 +60,25 @@ a real provider; the script clears `ANTHROPIC_API_KEY`.
 
 Real providers are checked manually only (they cost money or need a local model).
 
+## Memory tests (Phase 3)
+
+- `tests/integration/test_memory.py`: golden-set recall@5 (FTS only and hybrid with a
+  lexical fake embedder, threshold 0.90), Turkish folding, owner/status/sensitivity/expiry
+  filters, embedding failure + backfill, data-class gate for embeddings, duplicates and
+  **contradiction detection**, **deletion removes versions and embeddings** (and no
+  content in the audit log), memory API, propose → approve → context, tainted proposals,
+  suppressions and switches, provider data-class ceilings, conversation deletion.
+- `tests/evals/memory_golden.json`: synthetic memories and queries (no real data).
+- `tests/fakes.py`: `FakeEmbedder` (hashed word prefixes; not semantic).
+- Measurements, not CI gates (deselected by default; need local Ollama with `bge-m3`):
+
+```bash
+SIMAI_TEST_DATABASE_URL=... uv run pytest -m eval -s tests/integration/test_memory_eval.py
+```
+
+  They print recall@1/3/5 and MRR with real `bge-m3`, and retrieval latency over 5,000
+  synthetic memories.
+
 ## Security checks
 
 ```bash

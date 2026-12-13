@@ -1,4 +1,4 @@
-import type { ChatMessage, RunError, RunStatus } from "@/lib/api";
+import type { ChatMessage, ContextItemRef, RunError, RunStatus } from "@/lib/api";
 
 /** Live view of one agent run, built from the SSE events of /api/runs/{id}/events. */
 export interface LiveTool {
@@ -22,6 +22,8 @@ export interface RunView {
   text: string;
   tools: LiveTool[];
   approvals: LiveApproval[];
+  /** Memories the Context Engine added to this turn ("context.used"). */
+  context: ContextItemRef[];
   error: RunError | null;
   message: ChatMessage | null;
   costUsd: string | null;
@@ -48,6 +50,7 @@ export function initialRun(runId: string, status: RunStatus = "queued"): RunView
     text: "",
     tools: [],
     approvals: [],
+    context: [],
     error: null,
     message: null,
     costUsd: null,
@@ -96,6 +99,9 @@ export function applyEvent(view: RunView, event: RunEventIn): RunView {
       ];
       return next;
     }
+    case "context.used":
+      next.context = Array.isArray(d.items) ? (d.items as ContextItemRef[]) : [];
+      return next;
     case "usage":
       next.costUsd = typeof d.cost_usd === "string" ? d.cost_usd : view.costUsd;
       return next;
@@ -112,6 +118,7 @@ export const EVENT_TYPES = [
   "text.delta",
   "tool.call",
   "approval.requested",
+  "context.used",
   "usage",
   "message.created",
 ] as const;

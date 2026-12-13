@@ -12,8 +12,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 import simai.audit.models
 import simai.auth.models
 import simai.chat.models
+import simai.context.models
 import simai.harness.models
 import simai.llm.models
+import simai.memory.models
 import simai.notes.models
 import simai.policy.models
 import simai.profile.models

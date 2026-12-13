@@ -57,6 +57,9 @@ ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0917"]
 "tests/**" = ["S101", "S105", "S106", "PLR2004", "ASYNC240", "RUF001"]  # Turkish text uses dotless i
 "migrations/**" = ["N999"]
 "src/simai/chat/prompt.py" = ["E501"]  # prompt text reads better unwrapped
+# SQL is assembled from module constants only; every value is a bound parameter.
+"src/simai/memory/retrieval.py" = ["S608"]
+"src/simai/memory/text.py" = ["RUF001"]  # Turkish letters are intentional
 
 [tool.pyright]
 include = ["src", "tests"]
@@ -75,8 +78,11 @@ testpaths = ["tests"]
 # Do not rely on the editable-install .pth (macOS may flag it hidden; Python 3.13+ skips those).
 pythonpath = ["src", "."]
 filterwarnings = ["error"]
+# Evals call a real local model and are slow: run them with `pytest -m eval`.
+addopts = "-m 'not eval'"
 markers = [
     "integration: requires a PostgreSQL database (SIMAI_TEST_DATABASE_URL)",
+    "eval: retrieval quality and latency measurements (real Ollama bge-m3; not in CI)",
 ]
 
 [tool.importlinter]
@@ -90,7 +96,8 @@ layers = [
     "simai.runtime",
     "simai.chat",
     "simai.harness",
-    "simai.notes",
+    "simai.context",
+    "simai.memory | simai.notes",
     "simai.tools",
     "simai.policy | simai.llm",
     "simai.audit",
@@ -102,4 +109,4 @@ layers = [
 name = "Only the ToolExecutor path may reach tool handlers: harness and chat never import notes"
 type = "forbidden"
 source_modules = ["simai.harness", "simai.chat"]
-forbidden_modules = ["simai.notes", "simai.tools.builtin"]
+forbidden_modules = ["simai.notes", "simai.tools.builtin", "simai.memory.tools"]

@@ -313,7 +313,7 @@ class ToolExecutor:
         if tool.preview is not None:
             try:
                 preview = await tool.preview(
-                    ToolContext(ctx.owner_id, ctx.run_id, ctx.timezone, db), params
+                    ToolContext(ctx.owner_id, ctx.run_id, ctx.timezone, db, ctx.tainted), params
                 )
             except ToolError as exc:
                 preview = {"error": str(exc)}
@@ -354,7 +354,7 @@ class ToolExecutor:
         call.status = Status.EXECUTING
         call.started_at = utcnow()
         await db.commit()  # durable marker before any side effect
-        tctx = ToolContext(ctx.owner_id, ctx.run_id, ctx.timezone, db)
+        tctx = ToolContext(ctx.owner_id, ctx.run_id, ctx.timezone, db, ctx.tainted)
         try:
             async with db.begin_nested():
                 output = await asyncio.wait_for(tool.handler(tctx, params), tool.timeout_seconds)
@@ -482,6 +482,16 @@ async def list_for_run(db: AsyncSession, owner_id: uuid.UUID, run_id: uuid.UUID)
         .order_by(ToolCall.seq, ToolCall.created_at)
     )
     return list(rows.scalars())
+
+
+async def redact_for_runs(db: AsyncSession, owner_id: uuid.UUID, run_ids: list[uuid.UUID]) -> None:
+    """Remove parameters and results of finished runs' tool calls (hashes stay)."""
+    if run_ids:
+        await db.execute(
+            update(ToolCall)
+            .where(ToolCall.owner_id == owner_id, ToolCall.run_id.in_(run_ids))
+            .values(params={}, result=None)
+        )
 
 
 async def mark_interrupted(db: AsyncSession) -> int:

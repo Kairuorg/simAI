@@ -1,6 +1,6 @@
 # Roadmap
 
-Current phase: **Phase 2 — agent runtime (complete, awaiting owner approval for Phase 3)**.
+Current phase: **Phase 3 — memory (complete, awaiting owner approval for Phase 4)**.
 Phase 0 (architecture & planning) was approved on 2026-12-14.
 Each phase ends with a report and requires explicit owner approval before the next
 one starts.
@@ -20,11 +20,13 @@ approvals, audit, SSE chat.
 **Accept:** runtime failure scenarios covered with a mock provider; real chat via
 Ollama; approval reject/expire/param-change tests; hard stop on budget exceed.
 
-## Phase 3 — Memory
+## Phase 3 — Memory ✅ (see docs/phase-3-report.md, ADR-0013)
 Memory schema, embeddings, hybrid retrieval, Context Engine + snapshots, memory UI
 (list/search/edit/delete/export), candidate approval.
 **Accept:** retrieval@k threshold on the synthetic golden set; deletion removes
 embeddings (test); contradiction detection test.
+Deferred to later phases: entities, retention policies, the LLM consolidation worker
+(Phase 4, needs the job queue).
 
 ## Phase 4 — Proactive
 Jobs (SKIP LOCKED, leases), scheduler (leader lock), events + dedupe, rules, goals,

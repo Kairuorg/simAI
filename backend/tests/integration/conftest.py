@@ -31,6 +31,12 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 PUBLIC_URL = "http://localhost:8080"
 ORIGIN = PUBLIC_URL
 TABLES = (
+    "context_snapshots",
+    "memory_embeddings",
+    "memory_versions",
+    "memory_items",
+    "memory_suppressions",
+    "memory_settings",
     "audit_log",
     "notes",
     "usage_ledger",

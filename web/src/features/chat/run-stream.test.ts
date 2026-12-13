@@ -8,6 +8,14 @@ const ev = (type: string, seq: number | null, data: Record<string, unknown>): Ru
 });
 
 describe("applyEvent", () => {
+  it("records the memories used as context", () => {
+    const items = [{ id: "m1", type: "preference", preview: "Vejetaryenim." }];
+    let v = applyEvent(initialRun("r1"), ev("context.used", 2, { items }));
+    expect(v.context).toEqual(items);
+    v = applyEvent(v, ev("context.used", 3, { items: "bogus" }));
+    expect(v.context).toEqual([]);
+  });
+
   it("accumulates text, tools, usage and the final message", () => {
     let v = initialRun("r1");
     v = applyEvent(v, ev("run.status", 1, { status: "executing" }));

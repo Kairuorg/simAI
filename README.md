@@ -2,7 +2,7 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Status: Phase 2 — agent runtime (pre-alpha).** Only the features listed under
+> **Status: Phase 3 — memory (pre-alpha).** Only the features listed under
 > "Current features" exist. Everything else describes the *intended* design.
 
 [Türkçe README](README.tr.md)
@@ -30,20 +30,20 @@ Tested on Apple Silicon macOS with Docker Desktop:
 - Tools behind a deterministic policy engine: allowed, denied, or paused for your
   approval (approvals are bound to the exact action, single-use and expire)
 - A small notes tool set (create, list, delete — delete needs approval)
+- Memory you own: the assistant suggests, you approve; search (keyword + local
+  semantic embeddings), edit with history, delete (including vectors), export as
+  JSON/Markdown, "don't remember" rules, conflict review; approved memories are used
+  in chat within each model's data-class limit
 - An append-only, hash-chained audit log of every model and tool call, with verification
 - A Docker Compose development stack, CI configuration, and security checks
 
-There is no persistent memory or proactive behaviour yet. See [ROADMAP.md](ROADMAP.md).
+There is no proactive behaviour yet. See [ROADMAP.md](ROADMAP.md).
 
 ## Planned capabilities (not implemented)
 
-- Persistent chat with streaming responses
-- Custom agent harness with budgets, checkpoints, crash recovery and human approval
-- User-owned memory (view, search, edit, delete, export) with hybrid retrieval
+- Crash-safe background runs (job queue and worker)
 - Proactive engine: schedules, external events, goals, quiet hours, rate limits
-- Model gateway: Anthropic and OpenAI-compatible endpoints first (incl. Ollama)
 - Read-only Google Calendar and Gmail integrations (MVP), MCP later
-- Activity / audit log and cost tracking
 - Docker Compose deployment for macOS (dev) and Linux VPS (prod)
 
 ## Architecture at a glance

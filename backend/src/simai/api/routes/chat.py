@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from simai.api.deps import DbDep, RuntimeDep, SessionDep, api_error
 from simai.chat import service as chat
+from simai.context import engine as context_engine
 from simai.harness.models import Run
 from simai.harness.state import RunStatus
 from simai.policy import approvals
@@ -134,6 +135,13 @@ async def delete_conversation(
     conversation = await _conversation(db, current.user.id, conversation_id)
     if await runtime.harness.active_run(db, chat.trigger_ref(conversation.id)) is not None:
         raise api_error(409, "conversation_busy", "Cancel the active run first")
+    # Runs, tool calls and approvals outlive the conversation (activity, costs, audit),
+    # but their copies of the conversation's content must not.
+    run_ids = await runtime.harness.forget_runs(
+        db, current.user.id, chat.trigger_ref(conversation.id)
+    )
+    await tool_calls.redact_for_runs(db, current.user.id, run_ids)
+    await approvals.redact_for_runs(db, current.user.id, run_ids)
     await chat.delete_conversation(db, current.user.id, conversation.id)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -153,15 +161,17 @@ async def post_message(
         locale=current.user.locale,
         timezone=current.user.timezone,
         budgets=runtime.budgets(),
+        ceiling=runtime.route_ceiling(route),
     )
     try:
-        message, run = await chat.post_user_message(
+        message, run, built = await chat.post_user_message(
             db,
             runtime.harness,
             owner_id=current.user.id,
             conversation_id=conversation_id,
             content=body.content,
             settings=settings,
+            context=runtime.context,
         )
     except chat.ConversationNotFoundError as exc:
         raise api_error(404, "not_found", "Conversation not found") from exc
@@ -172,6 +182,17 @@ async def post_message(
     await db.commit()
     # Open the event channel before responding so the client never sees an empty stream.
     await runtime.bus.publish(run.id, "run.status", {"status": RunStatus.QUEUED})
+    if built.items:
+        await runtime.bus.publish(
+            run.id,
+            "context.used",
+            {
+                "items": [
+                    {"id": str(i.id), "type": i.type, "preview": i.content[:120]}
+                    for i in built.items
+                ]
+            },
+        )
     runtime.harness.start(run.id)
     return PostMessageOut(
         message=chat.message_out(message), run=RunRef(id=str(run.id), status=run.status)
@@ -192,9 +213,11 @@ async def get_run(
     run = await _run(db, runtime, current.user.id, run_id)
     calls = await tool_calls.list_for_run(db, current.user.id, run.id)
     pending = await approvals.list_for_owner(db, current.user.id, run_id=run.id)
+    snapshot = await context_engine.get_snapshot(db, current.user.id, run.id)
     await db.commit()
     return {
         **run_out(run),
+        "context": snapshot.items if snapshot else [],
         "tool_calls": [
             {
                 "id": str(c.id),

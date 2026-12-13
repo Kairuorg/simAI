@@ -2,7 +2,7 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Durum: Faz 2 — ajan çalışma zamanı (pre-alpha).** Yalnızca "Mevcut özellikler"
+> **Durum: Faz 3 — hafıza (pre-alpha).** Yalnızca "Mevcut özellikler"
 > başlığındaki işlevler var. Geri kalan her şey *planlanan* tasarımdır.
 
 [English README](README.md)
@@ -33,10 +33,14 @@ Apple Silicon macOS ve Docker Desktop üzerinde test edildi:
 - Deterministik politika motoru arkasındaki araçlar: izin verilir, engellenir ya da
   onayın beklenir (onaylar tam olarak o eyleme bağlıdır, tek kullanımlıktır ve süresi dolar)
 - Küçük bir not aracı seti (oluştur, listele, sil; silme onay ister)
+- Sahibi olduğun hafıza: asistan önerir, sen onaylarsın; arama (kelime + yerel anlamsal
+  embedding), geçmişiyle düzenleme, silme (vektörler dahil), JSON/Markdown dışa aktarma,
+  "bunu hatırlama" kuralları, çelişki incelemesi; onaylı hafızalar sohbette her modelin
+  veri sınıfı sınırı içinde kullanılır
 - Her model ve araç çağrısı için yalnızca eklemeli, hash zincirli ve doğrulanabilir denetim kaydı
 - Docker Compose geliştirme ortamı, CI yapılandırması ve güvenlik kontrolleri
 
-Henüz kalıcı hafıza ve proaktif davranış yok. Bkz. [ROADMAP.md](ROADMAP.md).
+Henüz proaktif davranış yok. Bkz. [ROADMAP.md](ROADMAP.md).
 
 ## Hızlı başlangıç (yalnızca yerel geliştirme)
 
@@ -49,13 +53,9 @@ Ardından http://localhost:8080 adresini aç ve `api` loglarında yazan kurulum 
 
 ## Planlanan yetenekler (geliştirilmedi)
 
-- Streaming yanıtlı kalıcı sohbet
-- Bütçe, checkpoint, çökme sonrası kurtarma ve kullanıcı onayı içeren özgün agent harness
-- Kullanıcıya ait hafıza (görüntüleme, arama, düzenleme, silme, dışa aktarma) ve hibrit arama
+- Çökmeye dayanıklı arka plan çalışmaları (iş kuyruğu ve worker)
 - Proaktif motor: zamanlanmış görevler, harici olaylar, hedefler, sessiz saatler
-- Model gateway: önce Anthropic ve OpenAI uyumlu uç noktalar (Ollama dahil)
 - Google Takvim ve Gmail için salt-okunur entegrasyon (MVP), MCP daha sonra
-- Faaliyet/denetim kaydı ve maliyet takibi
 - Docker Compose ile kurulum: geliştirme için macOS, üretim için Linux VPS
 
 ## Güvenlik ve gizlilik yaklaşımı

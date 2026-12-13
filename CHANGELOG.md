@@ -29,3 +29,25 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   - Chat over SSE with resume; assistant onboarding (name + model); activity page
     (cost, audit log, chain verification); notes tools.
   - Migration 0002; 150 backend tests, 13 web unit tests, browser E2E with a local LLM stub.
+- Phase 3 memory (ADR-0013):
+  - Memory items with versions, embeddings, suppression rules and per-owner switches
+    (memory on/off, per-type); hard delete of item, versions and embeddings.
+  - Hybrid retrieval in one SQL query: Turkish/English full-text with folded prefix
+    matching, pgvector cosine, Reciprocal Rank Fusion, confidence and recency weights.
+  - Local embeddings through the OpenAI-compatible endpoint (default Ollama `bge-m3`),
+    data-class gated, best effort with background backfill.
+  - Duplicate refusal and contradiction detection (trigram + cosine); approve with
+    supersede.
+  - Assistant tools `memory_search` and `memory_propose` (proposals always wait for the
+    owner; tainted runs are flagged).
+  - Context Engine: approved memories injected into the current chat turn within the
+    route's data-class ceiling; ID-only context snapshots; `context.used` SSE event.
+  - Memory page: pending suggestions with conflict review, search, add, edit, history,
+    delete, export (JSON/Markdown), "don't remember" rules and switches.
+  - Migration 0003 (pg_trgm, memory and context tables); synthetic golden set and
+    `pytest -m eval` measurements.
+
+### Fixed
+- Tool output data class (`data_class_out`) now raises the run's data class (Phase 2 gap).
+- Deleting a conversation now removes its content from the runs, tool calls and
+  approvals that outlive it.

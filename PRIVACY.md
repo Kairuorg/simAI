@@ -36,8 +36,13 @@ is subject to its terms. SimAI will:
 
 ## Deletion
 
-Memory deletion removes the record, its versions, embeddings and entity links in one
-transaction. **Copies in backups persist until those backups expire** (14 days by
+Memory deletion removes the record, its versions and its embeddings (for every
+embedding model) in one transaction. The audit log records memory ids, never memory
+text. Memory injected into a chat turn is kept in the run only until the run ends;
+context snapshots store ids and scores only. Rejecting a suggestion deletes it.
+What the assistant *said* using a memory stays in that conversation until you delete
+the conversation; deleting a conversation also removes its content from the runs,
+tool calls and approvals that remain for the activity view. **Copies in backups persist until those backups expire** (14 days by
 default). Restoring an old backup can bring back deleted data; the restore
 procedure will warn about this.
 

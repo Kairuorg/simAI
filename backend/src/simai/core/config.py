@@ -71,6 +71,15 @@ class Settings(BaseSettings):
     # Emergency stop: when true, every tool call is denied by the policy engine.
     emergency_stop: bool = False
 
+    # --- Memory (Phase 3). Embeddings default to a local model (ADR-0010). ---
+    # "<provider>:<model>"; empty disables embeddings (retrieval falls back to full text).
+    embedding_model: str = "openai_compat:bge-m3"
+    embedding_dims: int = Field(default=1024, ge=8, le=4096)
+    # Embedding a search query happens while the user waits: keep it short.
+    embedding_timeout_seconds: float = Field(default=5.0, gt=0)
+    memory_context_items: int = Field(default=6, ge=0, le=30)
+    memory_context_chars: int = Field(default=4000, ge=0, le=50_000)
+
     @property
     def fallback_model_ids(self) -> list[str]:
         return [m.strip() for m in self.chat_fallback_models.split(",") if m.strip()]

@@ -18,3 +18,4 @@ Status values: Proposed, Accepted, Superseded. All Phase 0 ADRs were **accepted*
 | 0010 | Hybrid memory retrieval in Postgres; local default embeddings | Accepted |
 | 0011 | Server-side sessions, one-time setup code, layered CSRF defence | Accepted |
 | 0012 | Agent runtime shape for Phase 2 (in-process runs, in-memory SSE bus, TOML catalog/policy) | Accepted |
+| 0013 | Memory, retrieval and context for Phase 3 (folded FTS, exact vector scan, context injection) | Accepted |

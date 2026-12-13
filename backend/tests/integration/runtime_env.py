@@ -16,7 +16,7 @@ from simai.api.app import create_app
 from simai.auth import service as auth
 from simai.core.config import Settings
 from simai.runtime import BUILTIN_TOOLS, Runtime
-from tests.fakes import TEST_TOOLS, ScriptedProvider
+from tests.fakes import EMBED_DIMS, TEST_TOOLS, FakeEmbedder, ScriptedProvider
 from tests.integration.conftest import ORIGIN
 
 PASSWORD = "correct horse battery staple"
@@ -81,12 +81,17 @@ class Env:
 
 @asynccontextmanager
 async def running(
-    settings: Settings, db: AsyncSession, *providers: ScriptedProvider, **overrides: Any
+    settings: Settings,
+    db: AsyncSession,
+    *providers: ScriptedProvider,
+    embedder: FakeEmbedder | None = None,
+    **overrides: Any,
 ) -> AsyncIterator[Env]:
     app = create_app(
-        settings.model_copy(update=overrides),
+        settings.model_copy(update={"embedding_dims": EMBED_DIMS, **overrides}),
         providers={p.name: p for p in providers},
         tools=BUILTIN_TOOLS + TEST_TOOLS,
+        embedding_backend=embedder,
     )
     async with app.router.lifespan_context(app):
         app.state.runtime.gateway.sleep = _no_sleep

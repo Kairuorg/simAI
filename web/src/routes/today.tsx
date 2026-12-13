@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 const STATUS: { label: MessageKey; ready: boolean }[] = [
   { label: "today.status.auth", ready: true },
   { label: "today.status.agent", ready: true },
-  { label: "today.status.memory", ready: false },
+  { label: "today.status.memory", ready: true },
 ];
 
 export function TodayPage() {

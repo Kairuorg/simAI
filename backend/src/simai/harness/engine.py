@@ -93,6 +93,7 @@ class Harness:
         data_class: DataClass,
         timezone: str,
         budgets: RunBudgets,
+        context: str | None = None,
     ) -> Run:
         checkpoint = Checkpoint(
             system=system,
@@ -101,6 +102,7 @@ class Harness:
             tools=self.executor.offered_tools(),
             data_class=data_class,
             timezone=timezone,
+            context=context if messages else None,
         )
         run = Run(
             owner_id=owner_id,
@@ -151,6 +153,32 @@ class Harness:
                 .limit(1)
             )
         ).scalar_one_or_none()
+
+    async def forget_runs(
+        self, db: AsyncSession, owner_id: uuid.UUID, trigger_ref: str
+    ) -> list[uuid.UUID]:
+        """Drop the transcript copies kept in finished runs (e.g. when a chat is deleted).
+
+        Status, usage and errors stay for the activity view; message content does not.
+        Returns the affected run ids so other modules can redact their own records.
+        """
+        runs = (
+            await db.execute(
+                select(Run).where(
+                    Run.owner_id == owner_id,
+                    Run.trigger_ref == trigger_ref,
+                    Run.status.not_in(list(ACTIVE_STATUSES)),
+                )
+            )
+        ).scalars()
+        ids: list[uuid.UUID] = []
+        for run in runs:
+            cp = Checkpoint.model_validate(run.checkpoint)
+            cp.messages, cp.history_len, cp.context, cp.pending = [], 0, None, None
+            run.checkpoint = cp.model_dump(mode="json")
+            ids.append(run.id)
+        await db.flush()
+        return ids
 
     async def get_run(self, db: AsyncSession, run_id: uuid.UUID, owner_id: uuid.UUID) -> Run | None:
         return (
@@ -258,7 +286,7 @@ class Harness:
                     db,
                     ChatRequest(
                         system=cp.system,
-                        messages=cp.messages,
+                        messages=self._with_context(cp),
                         tools=self.executor.registry.specs(cp.tools),
                         data_class=cp.data_class,
                     ),
@@ -371,6 +399,15 @@ class Harness:
             )
         if outcome.tainted:
             run.tainted = True
+        tool = self.executor.registry.get(outcome.tool_name)
+        # Tool output raises the run's data class; the gateway then only sends the
+        # transcript to providers whose ceiling allows it.
+        if (
+            tool is not None
+            and outcome.status == "succeeded"
+            and tool.data_class_out.rank > cp.data_class.rank
+        ):
+            cp.data_class = tool.data_class_out
         await self.bus.publish(
             run.id,
             "tool.call",
@@ -451,6 +488,18 @@ class Harness:
         return {**usage.model_dump(mode="json"), "cost_usd": str(usage.cost_usd)}
 
     @staticmethod
+    def _with_context(cp: Checkpoint) -> list[ChatMessage]:
+        """Messages to send: the context block goes first in the triggering user turn."""
+        if not cp.context:
+            return cp.messages
+        messages = list(cp.messages)
+        turn = messages[cp.history_len - 1]
+        messages[cp.history_len - 1] = turn.model_copy(
+            update={"content": [TextBlock(text=cp.context), *turn.content]}
+        )
+        return messages
+
+    @staticmethod
     def _run_text(cp: Checkpoint | None) -> str:
         if cp is None:
             return ""
@@ -484,6 +533,9 @@ class Harness:
             cp = Checkpoint.model_validate(run.checkpoint)
         run.status = status
         run.ended_at = self._clock()
+        if cp.context is not None:
+            cp.context = None
+            run.checkpoint = cp.model_dump(mode="json")
         hook = self.hooks.get(run.kind)
         message: dict[str, Any] = {}
         if hook is not None:

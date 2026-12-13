@@ -2,13 +2,13 @@
 
 Status: **Accepted (2026-12-14).** Implemented so far: Phase 1 (`core`, `auth`, `vault`,
 `api`, web shell, dev Compose stack) and Phase 2 (`llm` gateway, `harness`, `tools`,
-`policy` + approvals, `audit`, `chat`, `profile`, `notes`, `runtime` wiring; chat,
-assistant and activity pages). Runs execute inside the API process until the Phase 4
+`policy` + approvals, `audit`, `chat`, `profile`, `notes`, `memory`, `context`,
+`runtime` wiring; chat, memory, assistant and activity pages). Runs execute inside the API process until the Phase 4
 worker exists (ADR-0012). Everything else below is design, not yet implemented.
 
 Import layers enforced by import-linter (higher may import lower, never the reverse):
-`api → runtime → chat → harness → notes → tools → policy | llm → audit →
-auth | vault | profile → core`.
+`api → runtime → chat → harness → context → memory | notes → tools → policy | llm →
+audit → auth | vault | profile → core`. Memory and retrieval decisions: ADR-0013.
 
 ## 1. Product definition
 

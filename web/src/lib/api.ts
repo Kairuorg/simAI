@@ -173,7 +173,67 @@ export interface UsageSummary {
   limits: { daily_usd: string; run_usd: string; run_iterations: number };
 }
 
+export type MemoryType = "preference" | "semantic" | "procedural" | "episodic";
+export const MEMORY_TYPES: readonly MemoryType[] = [
+  "preference",
+  "semantic",
+  "procedural",
+  "episodic",
+];
+export type MemoryStatus = "pending" | "approved" | "superseded";
+export type Sensitivity = "public" | "personal" | "confidential" | "restricted";
+
+export interface MemoryConflict {
+  id: string;
+  kind: "possible_conflict" | "similar";
+  score: number;
+}
+
+export interface MemoryItem {
+  id: string;
+  type: MemoryType;
+  content: string;
+  origin: "user_stated" | "inferred" | "imported";
+  status: MemoryStatus;
+  sensitivity: Sensitivity;
+  confidence: number;
+  source: Record<string, unknown>;
+  tainted: boolean;
+  version: number;
+  superseded_by: string | null;
+  conflicts: MemoryConflict[];
+  expires_at: string | null;
+  approved_at: string | null;
+  last_used_at: string | null;
+  created_at: string;
+  updated_at: string;
+  score?: number;
+}
+
+export interface MemoryVersion {
+  version: number;
+  type: MemoryType;
+  content: string;
+  sensitivity: Sensitivity;
+  changed_by: string;
+  created_at: string;
+}
+
+export interface MemorySettings {
+  enabled: boolean;
+  disabled_types: MemoryType[];
+  embeddings: string | null;
+  suppressions: { id: string; pattern: string; created_at: string }[];
+}
+
+export interface ContextItemRef {
+  id: string;
+  type: string;
+  preview: string;
+}
+
 const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) });
+const mem = (id: string, rest = "") => `/api/memory/${encodeURIComponent(id)}${rest}`;
 
 export const api = {
   setupStatus: () => apiFetch<{ setup_required: boolean }>("/api/setup/status"),
@@ -227,4 +287,33 @@ export const api = {
       "/api/activity/audit/verify",
     ),
   usage: () => apiFetch<UsageSummary>("/api/activity/usage"),
+  memories: (filter: { status?: MemoryStatus; type?: MemoryType; q?: string } = {}) => {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(filter)) if (v) params.set(k, v);
+    const qs = params.toString();
+    return apiFetch<MemoryItem[]>(`/api/memory${qs ? `?${qs}` : ""}`);
+  },
+  memory: (id: string) => apiFetch<MemoryItem & { versions: MemoryVersion[] }>(mem(id)),
+  createMemory: (input: { content: string; type: MemoryType; sensitivity: Sensitivity }) =>
+    apiFetch<MemoryItem>("/api/memory", { method: "POST", ...json(input) }),
+  updateMemory: (
+    id: string,
+    input: { content?: string; type?: MemoryType; sensitivity?: Sensitivity },
+  ) => apiFetch<MemoryItem>(mem(id), { method: "PATCH", ...json(input) }),
+  approveMemory: (id: string, supersede: string[] = []) =>
+    apiFetch<MemoryItem>(mem(id, "/approve"), { method: "POST", ...json({ supersede }) }),
+  rejectMemory: (id: string) => apiFetch<undefined>(mem(id, "/reject"), { method: "POST" }),
+  deleteMemory: (id: string) => apiFetch<undefined>(mem(id), { method: "DELETE" }),
+  memorySettings: () => apiFetch<MemorySettings>("/api/memory/settings"),
+  saveMemorySettings: (input: { enabled: boolean; disabled_types: MemoryType[] }) =>
+    apiFetch<MemorySettings>("/api/memory/settings", { method: "PUT", ...json(input) }),
+  addSuppression: (pattern: string) =>
+    apiFetch<{ id: string; pattern: string }>("/api/memory/suppressions", {
+      method: "POST",
+      ...json({ pattern }),
+    }),
+  deleteSuppression: (id: string) =>
+    apiFetch<undefined>(`/api/memory/suppressions/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
 };

@@ -111,6 +111,36 @@ function ApprovalCard({ approval, onDecided }: { approval: Approval; onDecided: 
   );
 }
 
+/** Notes about the latest run that stay after it finishes: memories used and proposed. */
+function RunNotes({ view }: { view: RunView }) {
+  const { t } = useI18n();
+  const proposed = view.tools.some((x) => x.name === "memory_propose" && x.status === "succeeded");
+  if (view.context.length === 0 && !proposed) return null;
+  return (
+    <div className="space-y-1">
+      {view.context.length > 0 ? (
+        <p className="text-xs text-muted">
+          <Link
+            to="/memory"
+            className="rounded-full border border-border px-2 py-0.5 hover:text-text"
+            title={view.context.map((c) => c.preview).join("\n")}
+          >
+            {t("chat.context.used", { n: String(view.context.length) })}
+          </Link>
+        </p>
+      ) : null}
+      {proposed ? (
+        <p className="text-xs text-muted">
+          {t("chat.memory.proposed")}{" "}
+          <Link to="/memory" className="text-accent underline">
+            {t("chat.memory.review")}
+          </Link>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function LiveRun({ view, onResume }: { view: RunView; onResume: () => void }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -274,6 +304,7 @@ function Conversation({ conversationId }: { conversationId: string }) {
           </Bubble>
         ))}
         {showLive ? <LiveRun view={view} onResume={resume} /> : null}
+        {view ? <RunNotes view={view} /> : null}
         {lost && busy ? <ErrorText>{t("chat.streamLost")}</ErrorText> : null}
         <div ref={bottom} />
       </div>

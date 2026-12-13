@@ -8,9 +8,10 @@ import type { MessageKey } from "@/i18n/tr";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
-const NAV: { to: "/" | "/chat" | "/activity" | "/assistant"; label: MessageKey }[] = [
+const NAV: { to: "/" | "/chat" | "/memory" | "/activity" | "/assistant"; label: MessageKey }[] = [
   { to: "/", label: "nav.today" },
   { to: "/chat", label: "nav.chat" },
+  { to: "/memory", label: "nav.memory" },
   { to: "/activity", label: "nav.activity" },
   { to: "/assistant", label: "nav.assistant" },
 ];

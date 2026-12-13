@@ -1,8 +1,9 @@
 """The E2E LLM stub is itself tested, so a browser failure points at the app, not the stub."""
 
 import json
+import math
 
-from tests.support.llm_stub import REPLY, plan
+from tests.support.llm_stub import EMBED_DIMS, MEMORY, REPLY, embed, plan
 
 
 def _names(chunks: list[dict[str, object]]) -> list[str]:
@@ -38,3 +39,24 @@ def test_create_then_delete_then_report() -> None:
     rejected = {"role": "tool", "content": "The user rejected this action."}
     final = plan([user, created, result, deleted, rejected])
     assert "".join(c["choices"][0]["delta"].get("content", "") for c in final) == "İşlem yapılmadı."
+
+
+def test_memory_proposal_then_reply() -> None:
+    user = {"role": "user", "content": "Bunu hatırla: kahveyi sütsüz içerim"}
+    first = plan([user])
+    assert _names(first) == ["memory_propose"]
+    assert MEMORY in json.dumps(first, ensure_ascii=False)
+    proposed = {
+        "role": "assistant",
+        "tool_calls": [{"id": "c1", "function": {"name": "memory_propose"}}],
+    }
+    result = {"role": "tool", "content": '{"status": "pending_user_approval"}'}
+    final = plan([user, proposed, result])
+    text = "".join(c["choices"][0]["delta"].get("content", "") for c in final)
+    assert text == "Not ettim; onayını bekliyor."
+
+
+def test_stub_embeddings_are_deterministic_unit_vectors() -> None:
+    a, b = embed("Kahveyi sütsüz içerim."), embed("kahveyi SÜTSÜZ içerim")
+    assert a == b and len(a) == EMBED_DIMS
+    assert math.isclose(sum(v * v for v in a), 1.0)

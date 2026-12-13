@@ -64,6 +64,9 @@ services:
       SIMAI_RUN_MAX_COST_USD: ${SIMAI_RUN_MAX_COST_USD:-0.50}
       SIMAI_RUN_MAX_ITERATIONS: ${SIMAI_RUN_MAX_ITERATIONS:-8}
       SIMAI_EMERGENCY_STOP: ${SIMAI_EMERGENCY_STOP:-false}
+      # Memory embeddings via the OpenAI-compatible endpoint; empty = keyword search only.
+      SIMAI_EMBEDDING_MODEL: ${SIMAI_EMBEDDING_MODEL-openai_compat:bge-m3}
+      SIMAI_EMBEDDING_DIMS: ${SIMAI_EMBEDDING_DIMS:-1024}
     volumes:
       - ${SIMAI_MASTER_KEY_PATH:-../data/secrets/master.key}:/run/simai/master.key:ro
     networks: [backend, frontend]

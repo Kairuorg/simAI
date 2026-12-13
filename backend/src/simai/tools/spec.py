@@ -33,6 +33,8 @@ class ToolContext:
     run_id: uuid.UUID
     timezone: str
     db: AsyncSession
+    # True once untrusted content entered the run (taint tracking, ADR-0009).
+    tainted: bool = False
 
 
 Handler = Callable[[ToolContext, Any], Awaitable[dict[str, Any]]]

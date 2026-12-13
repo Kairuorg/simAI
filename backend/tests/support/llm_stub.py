@@ -10,7 +10,9 @@ Test-only: it never runs in the application. It speaks just enough of the
 Usage: python llm_stub.py [port] (binds SIMAI_E2E_STUB_HOST, default 127.0.0.1).
 """
 
+import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -31,7 +33,7 @@ def _tool(name: str, args: dict[str, Any]) -> list[dict[str, Any]]:
     call = {
         "index": 0,
         "id": f"call_{name}",
-        "function": {"name": name, "arguments": json.dumps(args)},
+        "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)},
     }
     return [_chunk({"tool_calls": [call]}), _chunk({}, "tool_calls")]
 
@@ -40,6 +42,21 @@ def _text(text: str) -> list[dict[str, Any]]:
     words = text.split(" ")
     parts = [_chunk({"content": w if i == 0 else " " + w}) for i, w in enumerate(words)]
     return [*parts, _chunk({}, "stop")]
+
+
+MEMORY = "Kahveyi sütsüz içerim."
+EMBED_DIMS = 1024
+
+
+def embed(text: str) -> list[float]:
+    """Deterministic stand-in for an embedding model: hashed 5-character word prefixes."""
+    vector = [0.0] * EMBED_DIMS
+    for word in re.findall(r"\w+", text.lower()):
+        if len(word) >= 3:
+            digest = hashlib.sha256(word[:5].encode()).digest()
+            vector[int.from_bytes(digest[:2]) % EMBED_DIMS] += 1.0
+    norm = math.sqrt(sum(v * v for v in vector)) or 1.0
+    return [v / norm for v in vector]
 
 
 def plan(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -56,12 +73,16 @@ def plan(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if m["role"] == "assistant"
             for call in m.get("tool_calls") or []
         ]
+        if called and called[-1] == "memory_propose":
+            return _text("Not ettim; onayını bekliyor.")
         if called and called[-1] == "notes_create" and "sil" in user_text.lower():
             match = UUID.search(content)
             return _tool("notes_delete", {"note_id": match.group(0) if match else ""})
         if "rejected" in content.lower():
             return _text("İşlem yapılmadı.")
         return _text("Tamam, işlem tamamlandı.")
+    if "hatırla" in user_text.lower():
+        return _tool("memory_propose", {"content": MEMORY, "type": "preference"})
     if "sil" in user_text.lower():
         return _tool("notes_create", {"title": "E2E notu", "body": "Silinecek"})
     return _text(REPLY)
@@ -86,6 +107,11 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:
+        if self.path.rstrip("/") == "/v1/embeddings":
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+            data = [{"index": i, "embedding": embed(t)} for i, t in enumerate(body["input"])]
+            self._json(200, {"data": data, "usage": {"prompt_tokens": len(data)}})
+            return
         if self.path.rstrip("/") != "/v1/chat/completions":
             self._json(404, {"error": "not found"})
             return

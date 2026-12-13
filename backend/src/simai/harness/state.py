@@ -64,3 +64,7 @@ class Checkpoint(BaseModel):
     seq: int = 0
     call_counts: dict[str, int] = Field(default_factory=dict)
     pending: PendingTools | None = None
+    # Memory context for the triggering user turn. Kept apart from ``messages`` and
+    # prepended at request time, so it can be dropped when the run ends: deleting a
+    # memory must not leave copies in finished runs.
+    context: str | None = None

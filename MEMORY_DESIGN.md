@@ -1,6 +1,18 @@
 # Memory Design
 
-Status: **Proposed (Phase 0)**.
+Status: **Implemented in Phase 3, with the deviations in ADR-0013.**
+
+What differs from the plan below:
+
+- **Not built yet:** entities, retention policies and the consolidation worker.
+- **Approval states:** there is no `rejected` state; rejecting a suggestion deletes it.
+- **Full-text search:** a single folded Turkish+English index; there is no per-record
+  language.
+- **Vector search:** an exact cosine scan; there is no HNSW index.
+- **Sensitive data:**
+  - the assistant cannot propose `restricted` memories;
+  - the owner may add them in the UI;
+  - each model only receives memories up to its data-class ceiling.
 
 ## Memory types
 

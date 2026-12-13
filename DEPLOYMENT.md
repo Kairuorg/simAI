@@ -50,6 +50,8 @@ Set these in `.env` (gitignored, `chmod 600`). Never put keys in code or commits
 | `SIMAI_RUN_MAX_COST_USD` | `0.50` | Hard stop per run. |
 | `SIMAI_RUN_MAX_ITERATIONS` | `8` | Model calls per run. |
 | `SIMAI_EMERGENCY_STOP` | `false` | `true` denies every tool call and hides all tools. |
+| `SIMAI_EMBEDDING_MODEL` | `openai_compat:bge-m3` | Memory embeddings via the OpenAI-compatible server (`ollama pull bge-m3`). Empty = keyword search only. |
+| `SIMAI_EMBEDDING_DIMS` | `1024` | Must match the embedding model. |
 
 Restart the `api` service after changing them. Prices used for the cost estimate are in
 `backend/src/simai/llm/catalog.toml` (with their source); provider invoices are authoritative.

@@ -10,19 +10,21 @@ from datetime import timedelta
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from simai import __version__
 from simai.api.middleware import OriginCheckMiddleware, SecurityHeadersMiddleware
 from simai.api.ratelimit import RateLimiter
-from simai.api.routes import activity, assistant, health
+from simai.api.routes import activity, assistant, health, memory
 from simai.api.routes import approvals as approval_routes
 from simai.api.routes import auth as auth_routes
 from simai.api.routes import chat as chat_routes
 from simai.auth import service as auth
 from simai.core.config import Environment, Settings, get_settings
 from simai.core.db import create_engine, create_sessionmaker
+from simai.llm.embeddings import EmbeddingBackend
 from simai.llm.types import ChatProvider
-from simai.runtime import Runtime, build_runtime
+from simai.runtime import BUILTIN_TOOLS, Runtime, build_runtime
 from simai.tools.spec import Tool
 from simai.vault.keyring import Keyring
 
@@ -47,14 +49,20 @@ async def _announce_setup_code(app: FastAPI, settings: Settings) -> None:
 MAINTENANCE_INTERVAL_SECONDS = 30.0
 
 
-async def _maintenance(runtime: Runtime) -> None:
-    """Periodic housekeeping: expire overdue approvals and resume their runs."""
+async def _maintenance(runtime: Runtime, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+    """Periodic housekeeping: expire overdue approvals, embed memories missing a vector."""
     while True:
         await asyncio.sleep(MAINTENANCE_INTERVAL_SECONDS)
         try:
             await runtime.harness.expire_approvals()
         except Exception:
             logger.exception("maintenance_failed")
+        try:
+            async with sessionmaker() as db:
+                if await runtime.memory.backfill(db):
+                    await db.commit()
+        except Exception:
+            logger.exception("memory_backfill_failed")
 
 
 async def _close_providers(runtime: Runtime) -> None:
@@ -70,8 +78,9 @@ def create_app(
     *,
     providers: dict[str, ChatProvider] | None = None,
     tools: tuple[Tool, ...] | None = None,
+    embedding_backend: EmbeddingBackend | None = None,
 ) -> FastAPI:
-    """Build the app. ``providers``/``tools`` override the configured ones (tests only)."""
+    """Build the app. ``providers``/``tools``/``embedding_backend`` are test overrides."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -84,10 +93,12 @@ def create_app(
         else:
             app.state.keyring = None
             logger.warning("SIMAI_MASTER_KEY_FILE not set: secret storage is disabled")
-        runtime = (
-            build_runtime(settings, app.state.sessionmaker, providers=providers, tools=tools)
-            if tools is not None
-            else build_runtime(settings, app.state.sessionmaker, providers=providers)
+        runtime = build_runtime(
+            settings,
+            app.state.sessionmaker,
+            providers=providers,
+            tools=BUILTIN_TOOLS if tools is None else tools,
+            embedding_backend=embedding_backend,
         )
         app.state.runtime = runtime
         if not runtime.providers:
@@ -101,7 +112,9 @@ def create_app(
         if interrupted:
             logger.warning("Marked %d interrupted runs as failed", interrupted)
         await _announce_setup_code(app, settings)
-        maintenance = asyncio.create_task(_maintenance(runtime), name="maintenance")
+        maintenance = asyncio.create_task(
+            _maintenance(runtime, app.state.sessionmaker), name="maintenance"
+        )
         try:
             yield
         finally:
@@ -153,6 +166,7 @@ def create_app(
     app.include_router(chat_routes.router)
     app.include_router(approval_routes.router)
     app.include_router(activity.router)
+    app.include_router(memory.router)
 
     app.add_middleware(OriginCheckMiddleware, allowed_origin=settings.public_origin)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.cookie_secure)

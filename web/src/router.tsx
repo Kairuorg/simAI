@@ -10,6 +10,7 @@ import { ActivityPage } from "@/routes/activity";
 import { AssistantPage } from "@/routes/assistant";
 import { LoginPage, SetupPage } from "@/routes/auth-pages";
 import { ChatPage } from "@/routes/chat";
+import { MemoryPage } from "@/routes/memory";
 import { TodayPage } from "@/routes/today";
 import { api } from "@/lib/api";
 
@@ -70,6 +71,13 @@ const activityRoute = createRoute({
   component: ActivityPage,
 });
 
+const memoryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/memory",
+  beforeLoad: requireUser,
+  component: MemoryPage,
+});
+
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
@@ -94,6 +102,7 @@ export function buildRouter(queryClient: QueryClient) {
       indexRoute,
       chatRoute,
       assistantRoute,
+      memoryRoute,
       activityRoute,
       loginRoute,
       setupRoute,

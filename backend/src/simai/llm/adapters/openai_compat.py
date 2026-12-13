@@ -163,6 +163,37 @@ class OpenAICompatProvider:
     async def aclose(self) -> None:
         await self._client.aclose()
 
+    async def embed(
+        self, model: str, texts: list[str], *, timeout_seconds: float | None = None
+    ) -> tuple[list[list[float]], int]:
+        """Embed texts via /embeddings. Returns (vectors in input order, prompt tokens)."""
+        try:
+            response = await self._client.post(
+                "embeddings",
+                json={"model": model, "input": texts},
+                headers=self._headers,
+                timeout=timeout_seconds
+                if timeout_seconds is not None
+                else httpx2.USE_CLIENT_DEFAULT,
+            )
+        except httpx2.TimeoutException as exc:
+            raise ProviderTimeoutError("Embedding endpoint timed out") from exc
+        except httpx2.HTTPError as exc:
+            raise ProviderUnavailableError("Cannot reach the embedding endpoint") from exc
+        if response.status_code >= 400:
+            raise _status_error(response.status_code)
+        try:
+            body: Any = response.json()
+            items: list[Any] = sorted(body["data"], key=lambda d: int(d["index"]))
+            vectors = [[float(x) for x in item["embedding"]] for item in items]
+            usage: Any = body.get("usage") or {}
+            tokens = int(usage.get("prompt_tokens") or 0)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise ProviderUnavailableError("Malformed embedding response") from exc
+        if len(vectors) != len(texts):
+            raise ProviderUnavailableError("Embedding count does not match the input")
+        return vectors, tokens
+
     async def stream(self, request: ProviderRequest, on_text: TextSink) -> ProviderResult:
         body = build_body(request)
         acc = StreamAccumulator()

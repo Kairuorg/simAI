@@ -1,11 +1,14 @@
 """Test doubles. Mocks live only under tests/ (CLAUDE.md, Definition of Done)."""
 
 import asyncio
+import hashlib
+import math
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from simai.core.classification import ToolCategory
-from simai.llm.errors import ModelError
+from simai.core.classification import DataClass, ToolCategory
+from simai.llm.errors import ModelError, ProviderUnavailableError
 from simai.llm.types import (
     Block,
     ProviderRequest,
@@ -16,6 +19,7 @@ from simai.llm.types import (
     ToolUseBlock,
     Usage,
 )
+from simai.memory.text import fold
 from simai.tools.spec import Tool, ToolContext, ToolParams
 
 
@@ -164,3 +168,60 @@ TEST_TOOLS: tuple[Tool, ...] = (
         category=ToolCategory.READ_ONLY,
     ),
 )
+
+
+async def _medical(_: ToolContext, __: NoParams) -> dict[str, Any]:
+    return {"record": "synthetic confidential record"}
+
+
+TEST_TOOLS = (
+    *TEST_TOOLS,
+    Tool(
+        name="test_read_medical",
+        description="Read a confidential record (test tool).",
+        params=NoParams,
+        handler=_medical,
+        category=ToolCategory.READ_ONLY,
+        data_class_out=DataClass.CONFIDENTIAL,
+        idempotent=True,
+    ),
+)
+
+
+# ----- embeddings --------------------------------------------------------------------
+
+EMBED_DIMS = 64
+_TOKEN = re.compile(r"\w+")
+
+
+def lexical_vector(text: str, dims: int = EMBED_DIMS) -> list[float]:
+    """Deterministic stand-in for a real embedding: hashed 5-char word prefixes.
+
+    It only captures lexical overlap; semantic quality is measured with the real model
+    in tests/evals (pytest -m eval).
+    """
+    vector = [0.0] * dims
+    for word in _TOKEN.findall(fold(text)):
+        if len(word) < 3:
+            continue
+        digest = hashlib.sha256(word[:5].encode()).digest()
+        vector[digest[0] % dims] += 1.0 if digest[1] % 2 else -1.0
+    norm = math.sqrt(sum(v * v for v in vector)) or 1.0
+    return [v / norm for v in vector]
+
+
+class FakeEmbedder:
+    """EmbeddingBackend test double; set ``fail`` to simulate an unreachable endpoint."""
+
+    def __init__(self, dims: int = EMBED_DIMS) -> None:
+        self.dims = dims
+        self.fail = False
+        self.calls: list[list[str]] = []
+
+    async def embed(
+        self, model: str, texts: list[str], *, timeout_seconds: float | None = None
+    ) -> tuple[list[list[float]], int]:
+        if self.fail:
+            raise ProviderUnavailableError("embedding endpoint down")
+        self.calls.append(list(texts))
+        return [lexical_vector(t, self.dims) for t in texts], sum(len(t.split()) for t in texts)

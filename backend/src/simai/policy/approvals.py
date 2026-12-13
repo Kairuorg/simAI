@@ -169,6 +169,16 @@ async def expire_for_run(db: AsyncSession, run_id: uuid.UUID) -> None:
     )
 
 
+async def redact_for_runs(db: AsyncSession, owner_id: uuid.UUID, run_ids: list[uuid.UUID]) -> None:
+    """Remove the parameter preview of approvals that belong to finished runs."""
+    if run_ids:
+        await db.execute(
+            update(Approval)
+            .where(Approval.owner_id == owner_id, Approval.run_id.in_(run_ids))
+            .values(display={})
+        )
+
+
 async def list_for_owner(
     db: AsyncSession,
     owner_id: uuid.UUID,

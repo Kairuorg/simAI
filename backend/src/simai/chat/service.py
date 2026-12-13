@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from simai.chat.models import Conversation, Message
 from simai.chat.prompt import system_prompt
+from simai.context.engine import BuiltContext, ContextEngine
 from simai.core.classification import DataClass
 from simai.core.clock import utcnow
 from simai.harness.engine import Harness
@@ -38,6 +39,8 @@ class ChatSettings:
     locale: str
     timezone: str
     budgets: RunBudgets
+    # Highest data class every model in the route may receive (context selection).
+    ceiling: DataClass = DataClass.PERSONAL
 
 
 def trigger_ref(conversation_id: uuid.UUID) -> str:
@@ -134,7 +137,8 @@ async def post_user_message(
     conversation_id: uuid.UUID,
     content: str,
     settings: ChatSettings,
-) -> tuple[Message, Run]:
+    context: ContextEngine | None = None,
+) -> tuple[Message, Run, BuiltContext]:
     text = content.strip()
     if not text or len(text) > MAX_MESSAGE_CHARS:
         raise ValueError(f"Message must be 1-{MAX_MESSAGE_CHARS} characters")
@@ -148,6 +152,11 @@ async def post_user_message(
     conversation.updated_at = utcnow()
     await db.flush()
     history = _history(await list_messages(db, conversation))
+    built = (
+        await context.build_chat(db, owner_id, text, ceiling=settings.ceiling)
+        if context is not None
+        else BuiltContext()
+    )
     run = await harness.create_run(
         db,
         owner_id=owner_id,
@@ -160,13 +169,17 @@ async def post_user_message(
         ),
         messages=history,
         route=settings.route,
-        data_class=DataClass.PERSONAL,
+        data_class=max(DataClass.PERSONAL, built.data_class, key=lambda d: d.rank),
         timezone=settings.timezone,
         budgets=settings.budgets,
+        # Only the current turn carries the memory block; stored messages stay raw.
+        context=built.block if built.items else None,
     )
     message.run_id = run.id
+    if context is not None:
+        await context.save_snapshot(db, owner_id, run.id, built)
     await db.flush()
-    return message, run
+    return message, run, built
 
 
 async def on_run_finished(db: AsyncSession, run: Run, text: str, outcome: str) -> dict[str, Any]:
