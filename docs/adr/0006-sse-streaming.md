@@ -1,6 +1,6 @@
 # ADR-0006: Server-Sent Events for streaming
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Decision
 SSE from the API to the browser for token streaming, run progress, notifications and

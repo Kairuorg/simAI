@@ -1,6 +1,6 @@
 # ADR-0002: Vite + React SPA instead of Next.js
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Context
 The UI is an authenticated, single-user dashboard and PWA. SSR and SEO add nothing to

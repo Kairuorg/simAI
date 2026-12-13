@@ -1,6 +1,6 @@
 # ADR-0001: Modular monolith, single Python package
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Context
 The specification lists about 20 logical modules and asks that they be separable

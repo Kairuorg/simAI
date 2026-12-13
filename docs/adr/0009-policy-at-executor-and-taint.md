@@ -1,6 +1,6 @@
 # ADR-0009: Policy enforcement at the tool-execution boundary + taint tracking
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Decision
 - All tool calls pass through `ToolExecutor`, which calls the deterministic

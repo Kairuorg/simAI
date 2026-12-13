@@ -1,6 +1,6 @@
 # ADR-0004: No Redis in the MVP
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Context
 Redis was proposed for the queue, cache and pub/sub. With ADR-0003, the queue

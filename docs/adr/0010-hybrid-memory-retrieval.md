@@ -1,6 +1,6 @@
 # ADR-0010: Hybrid memory retrieval in Postgres; local default embeddings
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Decision
 - Store memory in Postgres: Postgres FTS (Turkish or English config) plus pgvector

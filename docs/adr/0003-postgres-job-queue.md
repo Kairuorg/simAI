@@ -1,6 +1,6 @@
 # ADR-0003: PostgreSQL-backed job queue instead of Celery
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Context
 Agent runs are long, must survive restarts, must not run twice, and must be

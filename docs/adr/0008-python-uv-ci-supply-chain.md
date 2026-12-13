@@ -1,6 +1,6 @@
 # ADR-0008: Python 3.13 + uv; CI supply-chain hygiene
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Decision
 - Python 3.13 in containers. The CI matrix also tries 3.14 before we consider switching.

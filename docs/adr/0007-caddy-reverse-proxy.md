@@ -1,6 +1,6 @@
 # ADR-0007: Caddy as reverse proxy
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Decision
 Caddy serves the static SPA, proxies `/api` to FastAPI, terminates TLS with automatic

@@ -1,6 +1,6 @@
 # ADR-0005: Own model gateway; no LiteLLM in process
 
-Status: Proposed (2026-12-13)
+Status: Accepted (2026-12-14)
 
 ## Context
 LiteLLM was proposed. In 2026 its PyPI package was compromised: on 2026-03-24,
