@@ -85,9 +85,10 @@ before C7.
 
 ## 4. Decisions for the owner
 
-1. Character concept: **D (Sim, recommended)**, a stylised girl character in the
-   app's name. Hair style, hair colour and skin tone are selectable, and a bow carries
-   the status colour. The other options are A (Orbit), B (Pebble) and C (Lumen).
+1. ~~Character concept~~ **Decided (owner, 2026-12-15): concept D (Sim)**, with two
+   buns, brown hair and wheat skin as the default look. Hair style, hair colour and skin
+   tone stay user-selectable, and the bow and hair ties carry the status colour.
+   Playful expressions are the default; calm is a setting.
 2. Desktop technology: Tauri 2 after a one-week spike, with Electron as the fallback.
 3. Mobile technology: React Native + Expo development builds.
 4. Animation: SVG plus a shared state table (Rive optional later).
