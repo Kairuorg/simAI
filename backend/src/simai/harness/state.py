@@ -1,12 +1,14 @@
 """Run state, budgets, usage and checkpoint shapes (stored as JSONB on ``runs``)."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
 from simai.core.classification import DataClass
-from simai.llm.types import ChatMessage, ToolResultBlock, Usage
+from simai.llm.types import ChatMessage, Reasoning, ToolResultBlock, Usage
 
 
 class RunStatus(StrEnum):
@@ -68,3 +70,19 @@ class Checkpoint(BaseModel):
     # prepended at request time, so it can be dropped when the run ends: deleting a
     # memory must not leave copies in finished runs.
     context: str | None = None
+    # Per-run model call shape (e.g. a short JSON answer): output cap and reasoning.
+    max_tokens: int | None = None
+    reasoning: Reasoning = "default"
+
+
+@dataclass(frozen=True, slots=True)
+class RunSettings:
+    """What a background run (automation, workflow) needs from the composition root."""
+
+    route: list[str]
+    budgets: RunBudgets
+    ceiling: DataClass
+
+
+# chat model chosen by the owner (or None) → route, budgets and data-class ceiling
+RunSettingsFactory = Callable[[str | None], RunSettings]

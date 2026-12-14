@@ -72,6 +72,9 @@ class ToolSpec(BaseModel):
 
 
 StopReason = Literal["end_turn", "tool_use", "max_tokens", "refusal", "other"]
+# "off": a short, structured task; models that think by default are asked not to,
+# where the model's catalog entry says the endpoint supports that.
+Reasoning = Literal["default", "off"]
 
 
 class Usage(BaseModel):
@@ -90,6 +93,7 @@ class ProviderRequest(BaseModel):
     tools: list[ToolSpec] = Field(default_factory=list[ToolSpec])
     max_tokens: int
     server_fallback: bool = False
+    reasoning_off: bool = False
 
 
 class ProviderResult(BaseModel):
@@ -108,6 +112,7 @@ class ChatRequest(BaseModel):
     tools: list[ToolSpec] = Field(default_factory=list[ToolSpec])
     data_class: DataClass = DataClass.PERSONAL
     max_tokens: int | None = None
+    reasoning: Reasoning = "default"
 
 
 TextSink = Callable[[str], Awaitable[None]]

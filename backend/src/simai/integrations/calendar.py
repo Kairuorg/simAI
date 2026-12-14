@@ -1,6 +1,6 @@
 """Calendar integration interface and its read-only tool.
 
-Phase 4 defines the contract only; the Google Calendar adapter arrives in Phase 5.
+The Google Calendar adapter is ``simai.integrations.service.GoogleCalendar`` (Phase 5).
 The tool is registered only when a provider is configured. Event text is third-party
 content, so the tool output is untrusted and taints the run.
 """
@@ -13,6 +13,7 @@ from typing import Any, Protocol
 from pydantic import Field
 
 from simai.core.classification import DataClass, ToolCategory
+from simai.integrations.errors import NotConfiguredError, NotConnectedError, ReauthRequiredError
 from simai.tools.spec import Tool, ToolContext, ToolError, ToolParams
 
 MAX_EVENTS = 50
@@ -49,6 +50,16 @@ def calendar_tools(provider: CalendarProvider) -> tuple[Tool, ...]:
             events = await provider.list_events(ctx.owner_id, params.start, end, limit=MAX_EVENTS)
         except ToolError:
             raise
+        except (NotConfiguredError, NotConnectedError) as exc:
+            raise ToolError(
+                "No calendar is connected. The user can connect Google Calendar on the "
+                "Integrations page."
+            ) from exc
+        except ReauthRequiredError as exc:
+            raise ToolError(
+                "Calendar access has expired. The user must reconnect Google Calendar on the "
+                "Integrations page."
+            ) from exc
         except Exception as exc:
             raise ToolError("The calendar is not reachable right now") from exc
         return {

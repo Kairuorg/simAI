@@ -45,7 +45,14 @@ from simai.jobs.worker import RetryLater
 from simai.llm import usage as usage_ledger
 from simai.llm.errors import BudgetExhaustedError, ModelError
 from simai.llm.gateway import CallContext, ModelGateway
-from simai.llm.types import ChatMessage, ChatRequest, TextBlock, ToolResultBlock, ToolUseBlock
+from simai.llm.types import (
+    ChatMessage,
+    ChatRequest,
+    Reasoning,
+    TextBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+)
 from simai.policy import approvals
 from simai.tools.executor import ExecContext, ToolExecutor, ToolOutcome
 
@@ -151,6 +158,8 @@ class Harness:
         tools: list[str] | None = None,
         actor: str = "user",
         tainted: bool = False,
+        max_tokens: int | None = None,
+        reasoning: Reasoning = "default",
     ) -> Run:
         offered = self.executor.offered_tools()
         checkpoint = Checkpoint(
@@ -161,6 +170,8 @@ class Harness:
             data_class=data_class,
             timezone=timezone,
             context=context if messages else None,
+            max_tokens=max_tokens,
+            reasoning=reasoning,
         )
         run = Run(
             owner_id=owner_id,
@@ -384,6 +395,8 @@ class Harness:
                         messages=self._with_context(cp),
                         tools=self.executor.registry.specs(cp.tools),
                         data_class=cp.data_class,
+                        max_tokens=cp.max_tokens,
+                        reasoning=cp.reasoning,
                     ),
                     route=run.route,
                     ctx=CallContext(owner_id=run.owner_id, run_id=run.id, trace_id=run.trace_id),

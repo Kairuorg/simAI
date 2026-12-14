@@ -6,8 +6,10 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 
+import httpx2
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from simai.auth import service as auth
 from simai.chat import service as chat
 from simai.context.engine import ContextEngine
 from simai.core.classification import DataClass
@@ -15,8 +17,11 @@ from simai.core.config import Settings
 from simai.goals.tools import GOAL_TOOLS
 from simai.harness.engine import Harness
 from simai.harness.events import RunEventBus
-from simai.harness.state import RunBudgets
+from simai.harness.state import RunBudgets, RunSettings
 from simai.integrations.calendar import CalendarProvider, calendar_tools
+from simai.integrations.google import GoogleClient, GoogleConfig
+from simai.integrations.models import Integration
+from simai.integrations.service import GoogleCalendar, Integrations
 from simai.llm.adapters.anthropic import AnthropicProvider
 from simai.llm.adapters.openai_compat import OpenAICompatProvider
 from simai.llm.catalog import Catalog, UnknownModelError, split_model_id
@@ -26,13 +31,18 @@ from simai.llm.types import ChatProvider
 from simai.memory.service import Memory
 from simai.memory.tools import memory_tools
 from simai.notes.tools import NOTE_TOOLS
+from simai.notify import service as notify
 from simai.policy.engine import PolicyEngine
 from simai.proactive.engine import RUN_KIND as PROACTIVE_RUN
-from simai.proactive.engine import Proactive, RunSettings
+from simai.proactive.engine import Proactive
 from simai.tools.builtin.clock import TIME_NOW
 from simai.tools.executor import ToolExecutor
 from simai.tools.registry import ToolRegistry
 from simai.tools.spec import Tool
+from simai.vault.keyring import Keyring
+from simai.vault.service import VaultService
+from simai.workflows.briefing import RUN_KIND as BRIEFING_RUN
+from simai.workflows.briefing import Briefing
 
 BUILTIN_TOOLS: tuple[Tool, ...] = (TIME_NOW, *NOTE_TOOLS, *GOAL_TOOLS)
 
@@ -102,6 +112,8 @@ class Runtime:
     memory: Memory
     context: ContextEngine
     proactive: Proactive
+    integrations: Integrations
+    briefing: Briefing
     providers: dict[str, ChatProvider] = field(default_factory=dict[str, ChatProvider])
 
     def route_for(self, chat_model: str | None) -> list[str]:
@@ -119,6 +131,8 @@ class Runtime:
 
     async def aclose(self) -> None:
         """Close provider HTTP clients."""
+        with contextlib.suppress(Exception):
+            await self.integrations.aclose()
         for provider in self.providers.values():
             close = getattr(provider, "aclose", None)
             if close is not None:
@@ -144,9 +158,16 @@ def build_runtime(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     embedding_backend: EmbeddingBackend | None = None,
     calendar: CalendarProvider | None = None,
+    keyring: Keyring | None = None,
+    http_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> Runtime:
-    """``calendar`` is the calendar integration (Phase 5); without it there is no calendar tool."""
+    """Wire everything. ``calendar`` overrides the Google adapter (tests); without a
+    calendar there is no calendar tool. ``keyring`` enables stored OAuth grants and
+    ``http_transport`` replaces the network for integration calls (tests only)."""
     providers = build_providers(settings) if providers is None else providers
+    integrations = build_integrations(settings, sessionmaker, keyring, http_transport)
+    if calendar is None and integrations.configured():
+        calendar = GoogleCalendar(integrations)
     catalog = Catalog.load()
     ceilings = provider_ceilings(settings)
     gateway = ModelGateway(catalog, providers, ceilings, sleep=sleep)
@@ -181,6 +202,8 @@ def build_runtime(
         memory,
         context,
         proactive=None,  # pyright: ignore[reportArgumentType] - set below
+        integrations=integrations,
+        briefing=None,  # pyright: ignore[reportArgumentType] - set below
         providers=providers,
     )
 
@@ -203,4 +226,46 @@ def build_runtime(
     runtime.proactive = proactive
     harness.hooks[PROACTIVE_RUN] = proactive.on_run_finished
     harness.pause_hooks[PROACTIVE_RUN] = proactive.on_run_paused
+    runtime.briefing = Briefing(sessionmaker, harness, context, run_settings, calendar)
+    harness.hooks[BRIEFING_RUN] = runtime.briefing.on_run_finished
     return runtime
+
+
+REAUTH_TEXT = {
+    "tr": ("Google Takvim bağlantısını yenile", "Erişimin süresi doldu ya da geri alındı."),
+    "en": ("Reconnect Google Calendar", "Access expired or was revoked."),
+}
+
+
+async def notify_reauth(db: AsyncSession, integration: Integration) -> None:
+    """Tell the owner (high priority) that an integration must be connected again."""
+    user = await auth.get_user(db, integration.owner_id)
+    title, body = REAUTH_TEXT.get(user.locale if user else "tr", REAUTH_TEXT["tr"])
+    await notify.create(
+        db,
+        integration.owner_id,
+        kind="integration.reauth",
+        title=title,
+        body=body,
+        priority=notify.Priority.HIGH,
+        source={"integration_id": str(integration.id)},
+        link="/integrations",
+        group_key=f"integration:{integration.id}:reauth",
+    )
+
+
+def build_integrations(
+    settings: Settings,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    keyring: Keyring | None,
+    transport: httpx2.AsyncBaseTransport | None = None,
+) -> Integrations:
+    config = GoogleConfig.from_settings(settings)
+    google = GoogleClient.create(config, transport) if config is not None else None
+    return Integrations(
+        sessionmaker,
+        VaultService(keyring) if keyring is not None else None,
+        google,
+        health_interval=timedelta(hours=settings.integration_health_hours),
+        on_needs_reauth=notify_reauth,
+    )

@@ -24,6 +24,8 @@ class ModelInfo:
     tools: bool
     local: bool = False
     server_fallback: bool = False
+    # The endpoint accepts ``reasoning_effort: "none"`` (Ollama) to skip thinking.
+    reasoning_control: bool = False
     input_usd_per_mtok: Decimal = Decimal(0)
     output_usd_per_mtok: Decimal = Decimal(0)
     cache_read_usd_per_mtok: Decimal = Decimal(0)
@@ -121,6 +123,7 @@ def _parse(entry: dict[str, Any]) -> ModelInfo:
         tools=bool(entry["tools"]),
         local=bool(entry.get("local", False)),
         server_fallback=bool(entry.get("server_fallback", False)),
+        reasoning_control=bool(entry.get("reasoning_control", False)),
         price_source=str(entry.get("price_source", "")),
         input_usd_per_mtok=money("input_usd_per_mtok"),
         output_usd_per_mtok=money("output_usd_per_mtok"),

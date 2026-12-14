@@ -252,7 +252,39 @@ export interface AppNotification {
 
 export type NotifyAction = { kind: "notify"; title: string; body?: string; priority?: Priority };
 export type AgentRunAction = { kind: "agent_run"; prompt: string; title?: string | null };
-export type AutomationAction = NotifyAction | AgentRunAction;
+export type WorkflowAction = {
+  kind: "workflow";
+  workflow: "daily_briefing";
+  title?: string | null;
+};
+export type AutomationAction = NotifyAction | AgentRunAction | WorkflowAction;
+
+export type IntegrationStatus = "active" | "needs_reauth";
+
+export interface IntegrationConnection {
+  id: string;
+  provider: string;
+  account_label: string;
+  scopes: string[];
+  status: IntegrationStatus;
+  last_health_at: string | null;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface IntegrationProvider {
+  provider: "google";
+  configured: boolean;
+  connection: IntegrationConnection | null;
+}
+
+export interface Briefing {
+  id: string;
+  title: string;
+  body: string;
+  summary: "model" | "fallback" | null;
+  created_at: string;
+}
 
 export interface Automation {
   id: string;
@@ -320,6 +352,7 @@ const mem = (id: string, rest = "") => `/api/memory/${encodeURIComponent(id)}${r
 const auto = (id: string, rest = "") => `/api/automations/${encodeURIComponent(id)}${rest}`;
 const goal = (id: string) => `/api/goals/${encodeURIComponent(id)}`;
 const note = (id: string, rest = "") => `/api/notifications/${encodeURIComponent(id)}${rest}`;
+const integ = (id: string, rest = "") => `/api/integrations/${encodeURIComponent(id)}${rest}`;
 
 export const api = {
   setupStatus: () => apiFetch<{ setup_required: boolean }>("/api/setup/status"),
@@ -450,7 +483,25 @@ export const api = {
   proactiveSettings: () => apiFetch<ProactiveSettings>("/api/proactive/settings"),
   saveProactiveSettings: (input: ProactiveSettings) =>
     apiFetch<ProactiveSettings>("/api/proactive/settings", { method: "PUT", ...json(input) }),
+  integrations: () => apiFetch<{ providers: IntegrationProvider[] }>("/api/integrations"),
+  connectIntegration: (provider: "google") =>
+    apiFetch<{ url: string }>(integ(provider, "/connect"), { method: "POST" }),
+  checkIntegration: (id: string) =>
+    apiFetch<IntegrationConnection>(integ(id, "/check"), { method: "POST" }),
+  disconnectIntegration: (id: string) => apiFetch<undefined>(integ(id), { method: "DELETE" }),
+  latestBriefing: () => apiFetch<{ briefing: Briefing | null }>("/api/briefings/latest"),
 };
+
+/** Only an https Google consent page (or a local fake in dev/E2E) may be opened. */
+export function isSafeConsentUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:") return parsed.hostname === "accounts.google.com";
+    return parsed.protocol === "http:" && ["localhost", "127.0.0.1"].includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
 
 /** Daily schedule as cron: minute hour * * (every day | Mon-Fri). */
 export function dailyCron(time: string, weekdaysOnly: boolean): string {

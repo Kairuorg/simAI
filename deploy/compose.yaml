@@ -70,6 +70,16 @@ services:
       # Background work (Phase 4): runs, events and the scheduler execute in "worker".
       SIMAI_WORKER_CONCURRENCY: ${SIMAI_WORKER_CONCURRENCY:-4}
       SIMAI_PROACTIVE_MAX_RUNS_PER_DAY: ${SIMAI_PROACTIVE_MAX_RUNS_PER_DAY:-20}
+      # Google OAuth client of the operator (docs/integrations/google.md). Endpoint
+      # overrides exist for the E2E fake only; prod refuses non-https endpoints.
+      SIMAI_GOOGLE_CLIENT_ID: ${SIMAI_GOOGLE_CLIENT_ID:-}
+      SIMAI_GOOGLE_CLIENT_SECRET: ${SIMAI_GOOGLE_CLIENT_SECRET:-}
+      SIMAI_INTEGRATION_HEALTH_HOURS: ${SIMAI_INTEGRATION_HEALTH_HOURS:-6}
+      SIMAI_GOOGLE_AUTH_URL: ${SIMAI_GOOGLE_AUTH_URL:-https://accounts.google.com/o/oauth2/v2/auth}
+      SIMAI_GOOGLE_TOKEN_URL: ${SIMAI_GOOGLE_TOKEN_URL:-https://oauth2.googleapis.com/token}
+      SIMAI_GOOGLE_REVOKE_URL: ${SIMAI_GOOGLE_REVOKE_URL:-https://oauth2.googleapis.com/revoke}
+      SIMAI_GOOGLE_USERINFO_URL: ${SIMAI_GOOGLE_USERINFO_URL:-https://openidconnect.googleapis.com/v1/userinfo}
+      SIMAI_GOOGLE_CALENDAR_URL: ${SIMAI_GOOGLE_CALENDAR_URL:-https://www.googleapis.com/calendar/v3}
     volumes:
       - ${SIMAI_MASTER_KEY_PATH:-../data/secrets/master.key}:/run/simai/master.key:ro
     networks: [backend, frontend]

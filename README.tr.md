@@ -2,7 +2,7 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Durum: Faz 3 — hafıza (pre-alpha).** Yalnızca "Mevcut özellikler"
+> **Durum: Faz 5 — MVP-α (pre-alpha).** Yalnızca "Mevcut özellikler"
 > başlığındaki işlevler var. Geri kalan her şey *planlanan* tasarımdır.
 
 [English README](README.md)
@@ -23,7 +23,7 @@ Apple Silicon macOS ve Docker Desktop üzerinde test edildi:
 
 - Tek seferlik kurulum koduyla korunan ilk kurulum ve tek sahip hesabı
 - Sunucu tarafı oturumlarla giriş/çıkış; CSRF koruması ve hız sınırı
-- Şifreli kimlik bilgisi kasası (yalnızca backend'de; henüz hiçbir özellik kullanmıyor)
+- Şifreli kimlik bilgisi kasası (yalnızca backend'de; OAuth token'larını saklar)
 - Türkçe/İngilizce, açık/koyu temalı web arayüzü: sohbet, asistan ayarları ve etkinlik sayfası
 - Anthropic Claude ya da Ollama gibi yerel, OpenAI uyumlu bir sunucu üzerinden akışlı
   (SSE) sohbet; asistana ad verme ve model seçme adımı
@@ -41,12 +41,18 @@ Apple Silicon macOS ve Docker Desktop üzerinde test edildi:
   zamanlanmış görevler; otonomi seviyeleri, bekleme süreleri, günlük sınırlar ve bütçe;
   sonuçlar sessiz saatlere uyarak uygulama içi bildirim olarak gelir
 - Son tarihli ve hatırlatmalı hedefler
+- Kendi OAuth istemcinle salt okunur Google Takvim: bağlama, sağlık denetimi, erişim
+  dolunca yeniden bağlanma, bağlantıyı kesme (Google'da da geri alınır)
+- Günlük özet otomasyonu: bugünün takvimi ve yaklaşan hedefler; gerçek verilere karşı
+  denetlenen kısa bir özet (uydurma toplantı ya da saat yok); Bugün sayfasında ve
+  bildirim olarak
 - Çökmeye dayanıklı arka plan çalışmaları: ayrı bir worker süreci; çöken bir çalışma
   araç çağrılarını tekrarlamadan kaldığı yerden devam eder
 - Her model ve araç çağrısı için yalnızca eklemeli, hash zincirli ve doğrulanabilir denetim kaydı
 - Docker Compose geliştirme ortamı, CI yapılandırması ve güvenlik kontrolleri
 
-Henüz harici entegrasyon yok (sıradaki Google Takvim). Bkz. [ROADMAP.md](ROADMAP.md).
+Tek harici entegrasyon salt okunur Google Takvim; bkz.
+[docs/integrations/google.md](docs/integrations/google.md) ve [ROADMAP.md](ROADMAP.md).
 
 ## Hızlı başlangıç (yalnızca yerel geliştirme)
 
@@ -60,7 +66,7 @@ Ardından http://localhost:8080 adresini aç ve `api` loglarında yazan kurulum 
 ## Planlanan yetenekler (geliştirilmedi)
 
 - Harici olay kaynakları (webhook, e-posta, RSS) ve Web Push bildirimleri
-- Google Takvim ve Gmail için salt-okunur entegrasyon (MVP), MCP daha sonra
+- Gmail için salt okunur entegrasyon (MVP-β), MCP daha sonra
 - Docker Compose ile kurulum: geliştirme için macOS, üretim için Linux VPS
 
 ## Güvenlik ve gizlilik yaklaşımı

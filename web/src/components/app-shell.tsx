@@ -9,7 +9,15 @@ import type { MessageKey } from "@/i18n/tr";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
-type NavTarget = "/" | "/chat" | "/memory" | "/goals" | "/automations" | "/activity" | "/assistant";
+type NavTarget =
+  | "/"
+  | "/chat"
+  | "/memory"
+  | "/goals"
+  | "/automations"
+  | "/integrations"
+  | "/activity"
+  | "/assistant";
 
 const NAV: { to: NavTarget; label: MessageKey }[] = [
   { to: "/", label: "nav.today" },
@@ -17,6 +25,7 @@ const NAV: { to: NavTarget; label: MessageKey }[] = [
   { to: "/memory", label: "nav.memory" },
   { to: "/goals", label: "nav.goals" },
   { to: "/automations", label: "nav.automations" },
+  { to: "/integrations", label: "nav.integrations" },
   { to: "/activity", label: "nav.activity" },
   { to: "/assistant", label: "nav.assistant" },
 ];

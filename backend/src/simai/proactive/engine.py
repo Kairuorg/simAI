@@ -5,7 +5,8 @@ Event pipeline (all deterministic code):
     emit() ── events (UNIQUE owner, dedupe_key) ── job "event.process" (dedupe per event)
       → for each enabled rule of the owner matching the type:
          conditions → emergency stop → cooldown → daily limit → autonomy → budget → action
-      → action: in-app notification, or an automation run (tools narrowed by autonomy)
+      → action: in-app notification, an automation run (tools narrowed by autonomy),
+        or a coded workflow such as the daily briefing (a "workflow.run" job)
 
 Processing one event is a single transaction: firings, notifications, runs and their
 jobs commit together, so a crash mid-way never leaves half an action behind.
@@ -14,7 +15,6 @@ jobs commit together, so a crash mid-way never leaves half an action behind.
 import logging
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -32,7 +32,7 @@ from simai.core.ids import uuid7
 from simai.goals import service as goals
 from simai.harness.engine import Harness
 from simai.harness.models import Run
-from simai.harness.state import RunBudgets
+from simai.harness.state import RunSettingsFactory
 from simai.jobs import queue as jobs
 from simai.jobs.models import Job
 from simai.llm import usage as usage_ledger
@@ -43,7 +43,9 @@ from simai.proactive.models import Event, Rule, RuleFiring, Schedule
 from simai.proactive.rules import (
     AUTONOMY_TOOL_CATEGORIES,
     AgentRunAction,
+    AnyAction,
     NotifyAction,
+    WorkflowAction,
     conditions_match,
     parse_action,
     render,
@@ -56,6 +58,8 @@ from simai.tools.registry import ToolRegistry
 logger = logging.getLogger(__name__)
 
 JOB_KIND = "event.process"
+# Handled by simai.workflows (wired in simai.runtime); the payload holds ids only.
+WORKFLOW_JOB_KIND = "workflow.run"
 RUN_KIND = "proactive"
 SCHEDULE_FIRED = "simai.schedule.fired"
 GOAL_EVENT = "simai.goal.{kind}"
@@ -70,18 +74,6 @@ GOAL_TEXT = {
     "tr": {"due_soon": "Son tarihe 24 saatten az kaldı.", "overdue": "Son tarih geçti."},
     "en": {"due_soon": "Due in less than 24 hours.", "overdue": "This goal is overdue."},
 }
-
-
-@dataclass(frozen=True, slots=True)
-class RunSettings:
-    """What an automation run needs from the composition root."""
-
-    route: list[str]
-    budgets: RunBudgets
-    ceiling: DataClass
-
-
-RunSettingsFactory = Callable[[str | None], RunSettings]
 
 
 def _start_of_utc_day(now: datetime) -> datetime:
@@ -235,6 +227,8 @@ class Proactive:
                 rule.last_fired_at = now
                 if isinstance(action, NotifyAction):
                     firing.notification_id = await self._notify(db, rule, event, action, now)
+                elif isinstance(action, WorkflowAction):
+                    await self._start_workflow(db, rule, event, action)
                 else:
                     firing.run_id = await self._start_run(db, rule, event, action, level)
         db.add(firing)
@@ -254,7 +248,7 @@ class Proactive:
         self,
         db: AsyncSession,
         rule: Rule,
-        action: NotifyAction | AgentRunAction,
+        action: AnyAction,
         level: Autonomy,
         now: datetime,
     ) -> str:
@@ -280,7 +274,7 @@ class Proactive:
             return "rate_limited"
         if level == Autonomy.PASSIVE:
             return "autonomy"
-        if isinstance(action, AgentRunAction):
+        if isinstance(action, AgentRunAction | WorkflowAction):  # both call a model
             settings = self.run_settings(None)
             spent = await usage_ledger.spent_since(db, rule.owner_id, _start_of_utc_day(now))
             if spent >= settings.budgets.daily_limit_usd:
@@ -307,6 +301,26 @@ class Proactive:
             now=now,
         )
         return delivery.notification.id
+
+    @staticmethod
+    async def _start_workflow(
+        db: AsyncSession, rule: Rule, event: Event, action: WorkflowAction
+    ) -> None:
+        """Hand over to the workflow's job handler (registered by the composition root)."""
+        await jobs.enqueue(
+            db,
+            WORKFLOW_JOB_KIND,
+            {
+                "workflow": action.workflow,
+                "owner_id": str(rule.owner_id),
+                "rule_id": str(rule.id),
+                "event_id": str(event.id),
+                "occurred_at": event.occurred_at.isoformat(),
+                "title": action.title or rule.name,
+            },
+            owner_id=rule.owner_id,
+            dedupe_key=f"workflow:rule:{rule.id}:event:{event.id}",
+        )
 
     def allowed_tools(self, level: Autonomy) -> list[str]:
         categories = AUTONOMY_TOOL_CATEGORIES[level]

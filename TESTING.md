@@ -44,7 +44,10 @@ runs Playwright (Chromium), and removes everything afterwards.
 
 The model in E2E is a deterministic OpenAI-compatible stub
 (`backend/tests/support/llm_stub.py`, port 18434) started by the script. E2E never uses
-a real provider; the script clears `ANTHROPIC_API_KEY`.
+a real provider; the script clears `ANTHROPIC_API_KEY`. Google is a local fake
+(`backend/tests/support/google_stub.py`, port 18435) with synthetic events and a fake
+OAuth client: the browser reaches its consent page on `localhost`, the containers reach
+its token and Calendar endpoints via `host.docker.internal`.
 
 ## Agent runtime tests (Phase 2)
 
@@ -101,6 +104,32 @@ SIMAI_TEST_DATABASE_URL=... uv run pytest -m eval -s tests/integration/test_memo
 
 Integration tests run the worker embedded in the API (`SIMAI_EMBEDDED_WORKER`); the
 crash test and E2E use separate worker processes.
+
+## Integration and briefing tests (Phase 5)
+
+- `tests/integration/test_integrations.py` (FakeGoogle over `httpx2.MockTransport`):
+  connect stores an encrypted grant (PKCE, no token in the DB row or the audit log);
+  the callback rejects replay, forgery, denial, expiry, missing scope, missing refresh
+  token and a missing session; not-configured; refresh, then an expired grant →
+  `needs_reauth` + reconnect notification + reconnect; the calendar tool's reconnect
+  message; 403 forbidden vs rate-limited; disconnect revokes at Google; health and
+  manual checks.
+- `tests/integration/test_briefing.py`: the **full chain** (schedule rule → workflow job
+  → calendar + goals → model → notification, `/api/briefings/latest`, the complete
+  audit trail in order, injection in an event title neutralised, descriptions and
+  attendees never reach the model); invented refs/times and non-JSON answers fall back
+  to the list; model failure still delivers the list; the **token-expiry scenario**
+  (reconnect line, reconnect notification, no model call); not connected and the
+  data-class ceiling; a retried job is a no-op; 30-day purge.
+- `tests/unit/test_briefing_units.py`: validator, deterministic rendering (tr/en),
+  untrusted-data wrapping, event parsing, PKCE, OAuth config, https-only in production.
+- `tests/unit/test_llm.py::test_reasoning_off_is_sent_only_to_models_that_support_it`.
+- `web/e2e/workflows.spec.ts`: connect through the (fake) consent flow, a daily briefing
+  automation run on the worker shown on Today and in notifications, disconnect.
+
+The real-account check (owner-approved Google test account, local model, throwaway
+Compose project) is manual and described in `docs/phase-5-report.md`; automated tests
+never call Google.
 
 ## Security checks
 

@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiFetch, readCsrfToken, dailyCron, parseDailyCron } from "./api";
+import {
+  ApiError,
+  apiFetch,
+  readCsrfToken,
+  dailyCron,
+  parseDailyCron,
+  isSafeConsentUrl,
+} from "./api";
 
 describe("readCsrfToken", () => {
   it("reads dev and __Host- cookie names", () => {
@@ -51,5 +58,18 @@ describe("daily schedules", () => {
     expect(parseDailyCron("5 18 * * 1-5")).toEqual({ time: "18:05", weekdaysOnly: true });
     expect(parseDailyCron("*/15 * * * *")).toBeNull();
     expect(() => dailyCron("25:00", false)).toThrow();
+  });
+});
+
+describe("isSafeConsentUrl", () => {
+  it("allows only Google over https or a local fake over http", () => {
+    expect(isSafeConsentUrl("https://accounts.google.com/o/oauth2/v2/auth?x=1")).toBe(true);
+    expect(isSafeConsentUrl("http://localhost:18435/o/oauth2/v2/auth")).toBe(true);
+    expect(isSafeConsentUrl("http://127.0.0.1:1/auth")).toBe(true);
+    expect(isSafeConsentUrl("http://accounts.google.com/auth")).toBe(false);
+    expect(isSafeConsentUrl("https://accounts.google.com.evil.test/auth")).toBe(false);
+    expect(isSafeConsentUrl("https://evil.test/auth")).toBe(false);
+    expect(isSafeConsentUrl("javascript:alert(1)")).toBe(false);
+    expect(isSafeConsentUrl("not a url")).toBe(false);
   });
 });

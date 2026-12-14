@@ -37,7 +37,7 @@ test.describe.serial("proactive: autonomy, automations, notifications, goals", (
 
   test("a scheduled automation runs on the worker and notifies", async ({ page }) => {
     await login(page);
-    await page.getByRole("link", { name: "Otomasyonlar" }).click();
+    await page.getByRole("link", { name: "Otomasyonlar", exact: true }).click();
     await expect(page.getByText("Henüz otomasyon yok.")).toBeVisible();
     await page.getByLabel("Ad").fill("Sabah özeti");
     await page.getByLabel("Saat").fill("07:30");

@@ -54,14 +54,23 @@ class AgentRunAction(_Strict):
     title: str | None = Field(default=None, max_length=200)
 
 
-Action = Annotated[NotifyAction | AgentRunAction, Field(discriminator="kind")]
+class WorkflowAction(_Strict):
+    """A workflow implemented in code (e.g. the daily briefing), run by the worker."""
+
+    kind: Literal["workflow"]
+    workflow: Literal["daily_briefing"]
+    title: str | None = Field(default=None, max_length=200)
+
+
+AnyAction = NotifyAction | AgentRunAction | WorkflowAction
+Action = Annotated[AnyAction, Field(discriminator="kind")]
 
 
 class ActionModel(_Strict):
     action: Action
 
 
-def parse_action(data: dict[str, Any]) -> NotifyAction | AgentRunAction:
+def parse_action(data: dict[str, Any]) -> AnyAction:
     return ActionModel.model_validate({"action": data}).action
 
 

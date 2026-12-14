@@ -34,6 +34,9 @@ is subject to its terms. SimAI will:
 | Notifications | read: 30 days; unread: 90 days; or until deleted |
 | Background jobs (ids only) | 7 days after they finish |
 | Events and rule firings (trigger data, e.g. goal titles) | 30 days after processing |
+| Daily briefings: calendar/goal snapshot and the briefing run's transcript | 30 days (the notification follows the notification rules) |
+| Google OAuth tokens (encrypted in the vault) | until you disconnect (then also revoked at Google) |
+| Pending OAuth authorizations | 10 minutes |
 | Audit log | 180 days |
 | Raw tool payloads | 30 days |
 | Backups | 14 days rolling |
@@ -51,6 +54,17 @@ delivered as notifications; the automation's run keeps its transcript like a cha
 does (there is no per-run deletion yet; deleting the account removes everything). **Copies in backups persist until those backups expire** (14 days by
 default). Restoring an old backup can bring back deleted data; the restore
 procedure will warn about this.
+
+## Google Calendar
+
+SimAI reads only today's events of your primary calendar, and only id, status, title,
+location, start and end. Event descriptions, attendees and attachments are not
+requested. Event titles are third-party text: they are passed to the model as untrusted
+data. If your model is a cloud provider, the titles of today's events and your goal
+titles are sent to it for the briefing (only if that provider's data-class limit allows
+`personal` data); with a local model nothing leaves your machine. The audit log stores
+counts and statuses, never titles or your Google e-mail. Setup and limits:
+[docs/integrations/google.md](docs/integrations/google.md).
 
 ## Export
 

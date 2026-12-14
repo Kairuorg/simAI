@@ -7,6 +7,14 @@ import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/tr";
 import { api, ApiError, dailyCron, parseDailyCron, type Automation } from "@/lib/api";
 
+type ActionKind = Automation["action"]["kind"];
+
+const KIND_LABEL: Record<ActionKind, MessageKey> = {
+  agent_run: "automations.kind.agent_run",
+  workflow: "automations.kind.workflow",
+  notify: "automations.kind.notify",
+};
+
 const REASONS: Record<string, MessageKey> = {
   ok: "automations.reason.ok",
   cooldown: "automations.reason.cooldown",
@@ -65,8 +73,7 @@ function AutomationRow({ a }: { a: Automation }) {
         new Date(a.schedule.next_run_at),
       )
     : null;
-  const what =
-    a.action.kind === "agent_run" ? t("automations.kind.agent_run") : t("automations.kind.notify");
+  const what = t(KIND_LABEL[a.action.kind]);
   return (
     <li className="space-y-2 py-4" aria-label={a.name}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -121,7 +128,7 @@ function NewAutomation() {
   const [name, setName] = useState("");
   const [time, setTime] = useState("07:30");
   const [weekdays, setWeekdays] = useState(false);
-  const [kind, setKind] = useState<"agent_run" | "notify">("agent_run");
+  const [kind, setKind] = useState<ActionKind>("agent_run");
   const [text, setText] = useState("");
   const create = useMutation({
     mutationFn: api.createAutomation,
@@ -139,7 +146,9 @@ function NewAutomation() {
       action:
         kind === "agent_run"
           ? { kind: "agent_run", prompt: text, title: name }
-          : { kind: "notify", title: name, body: text },
+          : kind === "workflow"
+            ? { kind: "workflow", workflow: "daily_briefing", title: name }
+            : { kind: "notify", title: name, body: text },
     });
   };
   const error =
@@ -186,26 +195,31 @@ function NewAutomation() {
           <Select
             id="auto-kind"
             value={kind}
-            onChange={(e) => setKind(e.target.value as "agent_run" | "notify")}
+            onChange={(e) => setKind(e.target.value as ActionKind)}
           >
             <option value="agent_run">{t("automations.kind.agent_run")}</option>
+            <option value="workflow">{t("automations.kind.workflow")}</option>
             <option value="notify">{t("automations.kind.notify")}</option>
           </Select>
         </Field>
-        <Field
-          label={kind === "agent_run" ? t("automations.prompt") : t("automations.message")}
-          {...(kind === "agent_run" ? { hint: t("automations.promptHint") } : {})}
-          htmlFor="auto-text"
-        >
-          <textarea
-            id="auto-text"
-            className="min-h-24 w-full rounded-md border border-border bg-surface p-3 text-sm"
-            value={text}
-            maxLength={kind === "agent_run" ? 4000 : 2000}
-            required={kind === "agent_run"}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </Field>
+        {kind === "workflow" ? (
+          <p className="text-xs text-muted">{t("automations.workflowHint")}</p>
+        ) : (
+          <Field
+            label={kind === "agent_run" ? t("automations.prompt") : t("automations.message")}
+            {...(kind === "agent_run" ? { hint: t("automations.promptHint") } : {})}
+            htmlFor="auto-text"
+          >
+            <textarea
+              id="auto-text"
+              className="min-h-24 w-full rounded-md border border-border bg-surface p-3 text-sm"
+              value={text}
+              maxLength={kind === "agent_run" ? 4000 : 2000}
+              required={kind === "agent_run"}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </Field>
+        )}
         {error ? <ErrorText>{error}</ErrorText> : null}
         <Button type="submit" disabled={create.isPending}>
           {t("automations.create")}

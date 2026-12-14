@@ -11,12 +11,18 @@ const STATUS: { label: MessageKey; ready: boolean }[] = [
   { label: "today.status.agent", ready: true },
   { label: "today.status.memory", ready: true },
   { label: "today.status.proactive", ready: true },
+  { label: "today.status.integrations", ready: true },
 ];
 
 export function TodayPage() {
   const { t } = useI18n();
   const { data: user } = useSuspenseQuery({ queryKey: ["me"], queryFn: api.me });
   const { data: profile } = useSuspenseQuery({ queryKey: ["profile"], queryFn: api.profile });
+  const { data: latest } = useSuspenseQuery({
+    queryKey: ["briefing", "latest"],
+    queryFn: api.latestBriefing,
+  });
+  const briefing = latest.briefing;
 
   return (
     <AppShell>
@@ -43,6 +49,29 @@ export function TodayPage() {
               </Link>
             </p>
           )}
+        </Card>
+        <Card>
+          <section aria-labelledby="briefing-title" className="space-y-2">
+            <h2
+              id="briefing-title"
+              className="text-sm font-semibold uppercase tracking-wide text-muted"
+            >
+              {t("today.briefing")}
+            </h2>
+            {briefing ? (
+              <div data-testid="latest-briefing">
+                <p className="font-medium">{briefing.title}</p>
+                <p className="whitespace-pre-wrap text-sm">{briefing.body}</p>
+              </div>
+            ) : (
+              <p className="text-sm">
+                {t("today.noBriefing")}{" "}
+                <Link to="/automations" className="text-accent underline">
+                  {t("today.setUpBriefing")}
+                </Link>
+              </p>
+            )}
+          </section>
         </Card>
         <Card>
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted">

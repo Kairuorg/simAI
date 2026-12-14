@@ -9,6 +9,7 @@ from datetime import timedelta
 from typing import Any
 
 import httpx
+import httpx2
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -90,6 +91,7 @@ async def running(
     *providers: ScriptedProvider,
     embedder: FakeEmbedder | None = None,
     calendar: CalendarProvider | None = None,
+    http_transport: httpx2.AsyncBaseTransport | None = None,
     from_settings: bool = False,
     **overrides: Any,
 ) -> AsyncIterator[Env]:
@@ -100,6 +102,7 @@ async def running(
         tools=BUILTIN_TOOLS + TEST_TOOLS,
         embedding_backend=embedder,
         calendar=calendar,
+        http_transport=http_transport,
     )
     async with app.router.lifespan_context(app):
         app.state.runtime.gateway.sleep = _no_sleep

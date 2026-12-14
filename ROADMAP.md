@@ -1,6 +1,6 @@
 # Roadmap
 
-Current phase: **Phase 4 — proactive (complete, awaiting owner approval for Phase 5)**.
+Current phase: **Phase 5 — first integration / MVP-α (complete, awaiting owner approval for Phase 6)**.
 Phase 0 (architecture & planning) was approved on 2026-12-14.
 Each phase ends with a report and requires explicit owner approval before the next
 one starts.
@@ -35,10 +35,12 @@ in-app notifications, run recovery.
 test; full chain E2E with a test-only fake calendar adapter.
 Deferred: the LLM memory consolidation job, system-proposed rules, Web Push (Phase 6).
 
-## Phase 5 — First integration → **MVP-α**
+## Phase 5 — First integration → **MVP-α** ✅ (see docs/phase-5-report.md, ADR-0015)
 OAuth framework (refresh, revoke, health), Google Calendar read-only, Daily Briefing workflow.
 **Accept:** daily briefing E2E against an owner-approved test account; token-expiry
 scenario; complete audit trail.
+Deferred: briefing delivery outside the app (Web Push, Phase 6), calendars other than
+the primary one, an LLM-quality eval set for briefings (Phase 7).
 
 ## Phase 6 — **MVP-β**
 Gmail read-only, quote follow-up workflow (drafts inside SimAI only), basic workflow

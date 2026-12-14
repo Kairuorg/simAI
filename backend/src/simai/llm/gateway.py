@@ -180,6 +180,7 @@ class ModelGateway:
                 tools=tools,
                 max_tokens=max_tokens,
                 server_fallback=info.server_fallback,
+                reasoning_off=request.reasoning == "off" and info.reasoning_control,
             ),
         )
 

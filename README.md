@@ -2,7 +2,7 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Status: Phase 3 — memory (pre-alpha).** Only the features listed under
+> **Status: Phase 5 — MVP-α (pre-alpha).** Only the features listed under
 > "Current features" exist. Everything else describes the *intended* design.
 
 [Türkçe README](README.tr.md)
@@ -21,7 +21,7 @@ Tested on Apple Silicon macOS with Docker Desktop:
 
 - First-run setup protected by a one-time setup code; a single owner account
 - Login/logout with server-side sessions, CSRF protection and rate limiting
-- An encrypted credential vault (backend only; not yet used by any feature)
+- An encrypted credential vault (backend only; holds OAuth tokens)
 - A web app (Turkish/English, light/dark) with chat, assistant settings and an activity page
 - Chat with streaming replies (SSE) through Anthropic Claude or a local
   OpenAI-compatible server such as Ollama; onboarding to name the assistant and pick a model
@@ -38,17 +38,23 @@ Tested on Apple Silicon macOS with Docker Desktop:
   with autonomy levels, cooldowns, daily limits and budgets; results arrive as in-app
   notifications, respecting quiet hours
 - Goals with due dates and reminders
+- Google Calendar, read-only, with your own OAuth client: connect, health check,
+  reconnect when access expires, disconnect (revokes at Google)
+- A daily briefing automation: today's calendar and upcoming goals, a short summary
+  checked against the real data (no invented meetings or times), on the Today page and
+  as a notification
 - Crash-safe background runs: a separate worker process; a run interrupted by a crash
   resumes without repeating tool calls
 - An append-only, hash-chained audit log of every model and tool call, with verification
 - A Docker Compose development stack, CI configuration, and security checks
 
-There are no external integrations yet (Google Calendar comes next). See [ROADMAP.md](ROADMAP.md).
+The only external integration is Google Calendar (read-only); see
+[docs/integrations/google.md](docs/integrations/google.md) and [ROADMAP.md](ROADMAP.md).
 
 ## Planned capabilities (not implemented)
 
 - External event sources (webhooks, email, RSS) and Web Push notifications
-- Read-only Google Calendar and Gmail integrations (MVP), MCP later
+- Read-only Gmail integration (MVP-β), MCP later
 - Docker Compose deployment for macOS (dev) and Linux VPS (prod)
 
 ## Architecture at a glance

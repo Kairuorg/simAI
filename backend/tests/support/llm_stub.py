@@ -6,6 +6,7 @@ Test-only: it never runs in the application. It speaks just enough of the
 - a plain message gets a fixed streamed reply;
 - a message containing "sil" creates a note, then asks to delete it (needs approval);
 - after a tool result it reports whether the action was rejected;
+- the daily briefing request gets a fixed JSON summary;
 - the first message containing "yavaş" stalls mid-stream until ``RELEASE`` is set
   (the worker-crash test kills the worker while it waits).
 
@@ -48,6 +49,12 @@ def _text(text: str) -> list[dict[str, Any]]:
 
 
 MEMORY = "Kahveyi sütsüz içerim."
+# The daily briefing answer: refers to the first event and one of its real times.
+BRIEFING = {
+    "headline": "Bugün iki görüşmen var.",
+    "notes": {"E1": "Gündemi hazırla."},
+    "focus": "14:00 öncesi notlarını gözden geçir.",
+}
 RELEASE = threading.Event()
 _stalled = threading.Lock()
 _stall_state = {"done": False}
@@ -99,6 +106,8 @@ def plan(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if "rejected" in content.lower():
             return _text("İşlem yapılmadı.")
         return _text("Tamam, işlem tamamlandı.")
+    if "Write the daily briefing" in user_text:
+        return _text(json.dumps(BRIEFING, ensure_ascii=False))
     if "hatırla" in user_text.lower():
         return _tool("memory_propose", {"content": MEMORY, "type": "preference"})
     if "sil" in user_text.lower():

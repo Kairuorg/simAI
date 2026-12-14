@@ -68,6 +68,19 @@ class VaultService:
         sealed = Sealed(row.key_version, row.nonce, row.ciphertext)
         return self._keyring.open(sealed, _aad(row.id, row.owner_id, row.kind)).decode()
 
+    async def replace(
+        self, db: AsyncSession, secret_id: uuid.UUID, owner_id: uuid.UUID, value: str
+    ) -> None:
+        """Re-encrypt a new value into the same row (e.g. a refreshed OAuth token)."""
+        row = await self._get(db, secret_id, owner_id)
+        sealed = self._keyring.seal(value.encode(), _aad(row.id, row.owner_id, row.kind))
+        row.key_version, row.nonce, row.ciphertext = (
+            sealed.key_version,
+            sealed.nonce,
+            sealed.ciphertext,
+        )
+        await db.flush()
+
     async def delete(self, db: AsyncSession, secret_id: uuid.UUID, owner_id: uuid.UUID) -> None:
         deleted = (
             await db.execute(

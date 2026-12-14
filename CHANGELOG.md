@@ -65,6 +65,21 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   - Calendar provider interface and read-only `calendar_list_events` tool (no adapter
     yet; Phase 5).
   - Pages: Automations, Goals, Notifications. Migration 0004.
+- Phase 5 first integration, MVP-α (ADR-0015):
+  - OAuth framework (`simai.integrations`): authorization code + PKCE, single-use
+    hashed state, scope and refresh-token checks, encrypted token storage in the vault,
+    locked refresh, `needs_reauth` with a reconnect notification, periodic health
+    checks, disconnect with revocation at Google.
+  - Google Calendar read-only adapter (today's events; id, status, title, location,
+    start, end only) behind the Phase 4 `CalendarProvider` and `calendar_list_events`.
+  - Daily briefing workflow (`simai.workflows`): automation action "daily briefing",
+    deterministic collection of events and goals, a tool-less tainted model run with a
+    validated JSON summary, deterministic rendering with a fallback, delivery as a
+    notification and on the Today page, 30-day retention.
+  - Per-run output cap and `reasoning="off"`; `reasoning_effort: "none"` for catalog
+    models marked `reasoning_control` (Ollama qwen3.5).
+  - Connections page, Today briefing card, briefing option in Automations.
+  - Migration 0005 (`integrations`, `oauth_states`, `workflow_runs`).
 
 ### Changed
 - ADR-0012's in-process run execution and in-memory SSE bus are replaced by the worker

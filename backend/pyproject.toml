@@ -62,6 +62,8 @@ ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0917"]
 # SQL is assembled from module constants only; every value is a bound parameter.
 "src/simai/memory/retrieval.py" = ["S608"]
 "src/simai/memory/text.py" = ["RUF001"]  # Turkish letters are intentional
+"src/simai/runtime/__init__.py" = ["RUF001"]  # Turkish notification text
+"src/simai/workflows/briefing.py" = ["RUF001", "RUF002"]  # Turkish text, typographic dashes
 
 [tool.pyright]
 include = ["src", "tests"]
@@ -96,7 +98,7 @@ type = "layers"
 layers = [
     "simai.api",
     "simai.runtime",
-    "simai.chat | simai.proactive",
+    "simai.chat | simai.proactive | simai.workflows",
     "simai.harness",
     "simai.context",
     "simai.memory | simai.notes | simai.goals | simai.notify | simai.integrations",
@@ -117,4 +119,17 @@ forbidden_modules = [
     "simai.memory.tools",
     "simai.goals.tools",
     "simai.integrations",
+]
+
+[[tool.importlinter.contracts]]
+name = "Workflows use integrations only through the calendar interface and its errors"
+type = "forbidden"
+source_modules = ["simai.workflows"]
+forbidden_modules = [
+    "simai.notes",
+    "simai.tools.builtin",
+    "simai.memory.tools",
+    "simai.goals.tools",
+    "simai.integrations.google",
+    "simai.integrations.service",
 ]

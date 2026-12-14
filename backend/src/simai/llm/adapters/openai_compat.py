@@ -253,6 +253,8 @@ def build_body(request: ProviderRequest) -> dict[str, Any]:
         "stream": True,
         "stream_options": {"include_usage": True},
     }
+    if request.reasoning_off:
+        body["reasoning_effort"] = "none"
     if request.tools:
         body["tools"] = [
             {

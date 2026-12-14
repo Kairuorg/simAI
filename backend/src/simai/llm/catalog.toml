@@ -59,6 +59,8 @@ max_output_tokens = 8_192
 default_max_tokens = 4_096
 tools = true
 local = true
+# Thinks by default; Ollama turns that off with reasoning_effort "none".
+reasoning_control = true
 price_source = "local model, no per-token charge"
 
 [[model]]

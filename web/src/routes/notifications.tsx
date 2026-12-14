@@ -13,6 +13,8 @@ const KIND: Record<string, MessageKey> = {
   "automation.result": "notifications.kind.result",
   "automation.failed": "notifications.kind.failed",
   "approval.needed": "notifications.kind.approval",
+  briefing: "notifications.kind.briefing",
+  "integration.reauth": "notifications.kind.reauth",
 };
 
 function NotificationItem({ n }: { n: AppNotification }) {

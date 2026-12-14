@@ -20,3 +20,4 @@ Status values: Proposed, Accepted, Superseded. All Phase 0 ADRs were **accepted*
 | 0012 | Agent runtime shape for Phase 2 (in-process runs, in-memory SSE bus, TOML catalog/policy) | Accepted; run execution and SSE bus superseded by 0014 |
 | 0013 | Memory, retrieval and context for Phase 3 (folded FTS, exact vector scan, context injection) | Accepted |
 | 0014 | Jobs, worker, scheduler and the proactive engine for Phase 4 (leases, crash resume, Postgres SSE, rules, autonomy) | Accepted |
+| 0015 | OAuth integrations, Google Calendar read-only and the daily briefing for Phase 5 (PKCE, vault tokens, validated summary, reasoning control) | Accepted |

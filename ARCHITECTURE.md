@@ -6,12 +6,15 @@ Status: **Accepted (2026-12-14).** Implemented so far: Phase 1 (`core`, `auth`, 
 `runtime` wiring; chat, memory, assistant and activity pages), Phase 3 (memory) and
 Phase 4 (`jobs` queue, `worker` process with a leader-locked scheduler, Postgres-backed
 SSE events, `proactive` events/rules/schedules, `goals`, `notify`, autonomy levels;
-ADR-0014). Everything else below is design, not yet implemented.
+ADR-0014) and Phase 5 (`integrations`: OAuth framework + Google Calendar read-only;
+`workflows`: daily briefing; ADR-0015). Everything else below is design, not yet
+implemented.
 
 Import layers enforced by import-linter (higher may import lower, never the reverse):
-`api → runtime → chat | proactive → harness → context → memory | notes | goals | notify |
+`api → runtime → chat | proactive | workflows → harness → context → memory | notes | goals | notify |
 integrations → tools → policy | llm → audit → auth | vault | profile | jobs → core`.
 Memory and retrieval decisions: ADR-0013. Jobs, worker and proactive engine: ADR-0014.
+Integrations and the daily briefing: ADR-0015.
 
 ## 1. Product definition
 

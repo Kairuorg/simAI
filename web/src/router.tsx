@@ -12,6 +12,7 @@ import { LoginPage, SetupPage } from "@/routes/auth-pages";
 import { ChatPage } from "@/routes/chat";
 import { AutomationsPage } from "@/routes/automations";
 import { GoalsPage } from "@/routes/goals";
+import { IntegrationsPage, type IntegrationsSearch } from "@/routes/integrations";
 import { MemoryPage } from "@/routes/memory";
 import { NotificationsPage } from "@/routes/notifications";
 import { TodayPage } from "@/routes/today";
@@ -95,6 +96,33 @@ const automationsRoute = createRoute({
   component: AutomationsPage,
 });
 
+const OAUTH_ERRORS = new Set([
+  "state_invalid",
+  "denied",
+  "provider_error",
+  "exchange_failed",
+  "scope_missing",
+  "no_refresh_token",
+  "session",
+  "not_configured",
+]);
+
+const integrationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/integrations",
+  validateSearch: (search: Record<string, unknown>): IntegrationsSearch => ({
+    ...(search.connected === "google" ? { connected: "google" as const } : {}),
+    ...(typeof search.error === "string" && OAUTH_ERRORS.has(search.error)
+      ? { error: search.error }
+      : {}),
+  }),
+  beforeLoad: requireUser,
+  component: function IntegrationsRouteComponent() {
+    const search = integrationsRoute.useSearch();
+    return <IntegrationsPage {...search} />;
+  },
+});
+
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/notifications",
@@ -130,6 +158,7 @@ export function buildRouter(queryClient: QueryClient) {
       goalsRoute,
       automationsRoute,
       notificationsRoute,
+      integrationsRoute,
       activityRoute,
       loginRoute,
       setupRoute,

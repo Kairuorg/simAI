@@ -22,10 +22,26 @@ export SIMAI_DEFAULT_CHAT_MODEL="openai_compat:qwen3.5:4b"
 (cd backend && exec uv run --quiet python tests/support/llm_stub.py "${stub_port}") &
 stub_pid=$!
 
+# Google: a local fake (backend/tests/support/google_stub.py) with synthetic events.
+# The browser reaches it on localhost; the containers via host.docker.internal.
+# E2E never uses a real Google account or the owner's OAuth client.
+google_port="${SIMAI_E2E_GOOGLE_PORT:-18435}"
+google_host="http://host.docker.internal:${google_port}"
+export SIMAI_GOOGLE_CLIENT_ID="fake-client.apps.googleusercontent.com"
+export SIMAI_GOOGLE_CLIENT_SECRET="fake-client-secret"
+export SIMAI_GOOGLE_AUTH_URL="http://localhost:${google_port}/o/oauth2/v2/auth"
+export SIMAI_GOOGLE_TOKEN_URL="${google_host}/token"
+export SIMAI_GOOGLE_REVOKE_URL="${google_host}/revoke"
+export SIMAI_GOOGLE_USERINFO_URL="${google_host}/v1/userinfo"
+export SIMAI_GOOGLE_CALENDAR_URL="${google_host}/calendar/v3"
+(cd backend && exec uv run --quiet python tests/support/google_stub.py "${google_port}") &
+google_pid=$!
+
 dc() { docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml "$@"; }
 cleanup() {
-  kill "${stub_pid}" >/dev/null 2>&1 || true
+  kill "${stub_pid}" "${google_pid}" >/dev/null 2>&1 || true
   pkill -f "tests/support/llm_stub.py ${stub_port}" >/dev/null 2>&1 || true
+  pkill -f "tests/support/google_stub.py ${google_port}" >/dev/null 2>&1 || true
   dc down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "${workdir}"
 }

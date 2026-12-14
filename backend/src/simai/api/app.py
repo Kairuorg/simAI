@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import timedelta
 
+import httpx2
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -18,6 +19,7 @@ from simai.api.routes import activity, assistant, health, memory
 from simai.api.routes import approvals as approval_routes
 from simai.api.routes import auth as auth_routes
 from simai.api.routes import chat as chat_routes
+from simai.api.routes import integrations as integration_routes
 from simai.api.routes import proactive as proactive_routes
 from simai.auth import service as auth
 from simai.core.config import Environment, Settings, get_settings
@@ -65,6 +67,7 @@ def create_app(
     tools: tuple[Tool, ...] | None = None,
     embedding_backend: EmbeddingBackend | None = None,
     calendar: CalendarProvider | None = None,
+    http_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     """Build the app. Keyword arguments are test overrides (providers, tools, calendar...)."""
     settings = settings or get_settings()
@@ -86,6 +89,8 @@ def create_app(
             tools=BUILTIN_TOOLS if tools is None else tools,
             embedding_backend=embedding_backend,
             calendar=calendar,
+            keyring=app.state.keyring,
+            http_transport=http_transport,
         )
         app.state.runtime = runtime
         if not runtime.providers:
@@ -159,6 +164,7 @@ def create_app(
         activity,
         memory,
         proactive_routes,
+        integration_routes,
     ):
         app.include_router(module.router)
 

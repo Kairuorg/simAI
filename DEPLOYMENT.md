@@ -76,3 +76,18 @@ Restarting or killing the worker does not lose runs: an interrupted run is resum
 the next worker (after the lease expires) and tool calls that were mid-flight are
 marked `uncertain`, never repeated. Stop the worker gracefully with `docker compose
 stop worker` (30 s grace period).
+
+## Google Calendar (Phase 5)
+
+Optional. Without these the Connections page says the integration is not configured.
+Setup: [docs/integrations/google.md](docs/integrations/google.md).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SIMAI_GOOGLE_CLIENT_ID` | empty | Your OAuth client ID (Web application). |
+| `SIMAI_GOOGLE_CLIENT_SECRET` | empty | Its secret. `.env` only; never in git. |
+| `SIMAI_INTEGRATION_HEALTH_HOURS` | `6` | How often the worker checks (refreshes) each connection. |
+| `SIMAI_GOOGLE_*_URL` | Google's endpoints | Test/E2E overrides only; must be https in production. |
+
+The redirect URI registered at Google must be `SIMAI_PUBLIC_URL` +
+`/api/integrations/google/callback`.

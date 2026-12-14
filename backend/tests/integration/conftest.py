@@ -31,6 +31,9 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 PUBLIC_URL = "http://localhost:8080"
 ORIGIN = PUBLIC_URL
 TABLES = (
+    "workflow_runs",
+    "oauth_states",
+    "integrations",
     "rule_firings",
     "rules",
     "schedules",

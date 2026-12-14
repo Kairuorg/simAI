@@ -92,6 +92,18 @@ class Settings(BaseSettings):
     # A schedule missed by more than this (e.g. downtime) is skipped, not replayed.
     schedule_catchup_seconds: float = Field(default=3600.0, ge=0)
 
+    # --- Integrations (Phase 5). The operator's own Google OAuth client (web type). ---
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    # Endpoints are configurable only so tests can use a local fake; prod requires https.
+    google_auth_url: str = "https://accounts.google.com/o/oauth2/v2/auth"
+    google_token_url: str = "https://oauth2.googleapis.com/token"  # noqa: S105 - a URL
+    google_revoke_url: str = "https://oauth2.googleapis.com/revoke"
+    google_userinfo_url: str = "https://openidconnect.googleapis.com/v1/userinfo"
+    google_calendar_url: str = "https://www.googleapis.com/calendar/v3"
+    # How often a connected account's grant is verified by a refresh.
+    integration_health_hours: float = Field(default=6.0, gt=0)
+
     @property
     def fallback_model_ids(self) -> list[str]:
         return [m.strip() for m in self.chat_fallback_models.split(",") if m.strip()]
@@ -106,6 +118,15 @@ class Settings(BaseSettings):
                 raise ValueError("SIMAI_PUBLIC_URL must use https in prod")
             if self.master_key_file is None:
                 raise ValueError("SIMAI_MASTER_KEY_FILE is required in prod")
+            google = (
+                self.google_auth_url,
+                self.google_token_url,
+                self.google_revoke_url,
+                self.google_userinfo_url,
+                self.google_calendar_url,
+            )
+            if any(not url.startswith("https://") for url in google):
+                raise ValueError("Google endpoints must use https in prod")
         return self
 
     @property

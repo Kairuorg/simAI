@@ -2,12 +2,13 @@
 
 import json
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 
 import anthropic
 import httpx2
 import pytest
 
+from simai.core.classification import DataClass
 from simai.llm.adapters.anthropic import AnthropicProvider, build_params, parse_message
 from simai.llm.adapters.openai_compat import OpenAICompatProvider, StreamAccumulator, build_body
 from simai.llm.catalog import Catalog, UnknownModelError, split_model_id
@@ -17,9 +18,10 @@ from simai.llm.errors import (
     ProviderRequestError,
     ProviderUnavailableError,
 )
-from simai.llm.gateway import ChatRequest, estimate_input_tokens
+from simai.llm.gateway import ChatRequest, ModelGateway, estimate_input_tokens
 from simai.llm.types import (
     ChatMessage,
+    ChatProvider,
     OpaqueBlock,
     ProviderRequest,
     TextBlock,
@@ -393,3 +395,26 @@ def test_openai_compat_message_conversion() -> None:
     assert roles == ["system", "user", "assistant", "tool"]
     assert body["messages"][2]["tool_calls"][0]["function"]["arguments"] == '{"a": 1}'
     assert body["messages"][3] == {"role": "tool", "tool_call_id": "c1", "content": "12:00"}
+
+
+def test_reasoning_off_is_sent_only_to_models_that_support_it() -> None:
+    gateway = ModelGateway(
+        CATALOG,
+        {"anthropic": cast(ChatProvider, object()), "openai_compat": cast(ChatProvider, object())},
+        {"anthropic": DataClass.PERSONAL, "openai_compat": DataClass.RESTRICTED},
+    )
+    request = ChatRequest(system="s", messages=[ChatMessage.user_text("hi")], max_tokens=2048)
+    off = request.model_copy(update={"reasoning": "off"})
+
+    def prepared(req: ChatRequest, model_id: str) -> ProviderRequest:
+        reason, _, provider_request = gateway._prepare(req, model_id, None)  # pyright: ignore[reportPrivateUsage]
+        assert reason is None and provider_request is not None
+        return provider_request
+
+    qwen = prepared(off, "openai_compat:qwen3.5:4b")
+    assert qwen.reasoning_off is True and qwen.max_tokens == 2048
+    assert build_body(qwen)["reasoning_effort"] == "none"
+    # Default runs, and endpoints not known to accept the extension, get nothing extra.
+    assert "reasoning_effort" not in build_body(prepared(request, "openai_compat:qwen3.5:4b"))
+    assert "reasoning_effort" not in build_body(prepared(off, "openai_compat:llama3.2:1b"))
+    assert prepared(off, "anthropic:claude-opus-5-5").reasoning_off is False
