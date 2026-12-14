@@ -52,6 +52,24 @@ The VAPID private key is generated on first use and kept only in the vault
 (`webpush.vapid`, AES-256-GCM), so push needs `SIMAI_MASTER_KEY_FILE`. Rotating it
 invalidates all subscriptions (turn push on again per device).
 
+## Troubleshooting
+
+"Test notification sent" but nothing appears: SimAI's part is done (the push service
+accepted the message). Check, in order:
+
+1. **macOS:** System Settings → Notifications → *Google Chrome* **and** *Google Chrome
+   Helper (Alerts)*: allow notifications, style Banners or Alerts. Focus / Do Not Disturb
+   off. Hidden notifications land in Notification Center.
+2. **Browser:** in the page's DevTools console run
+   `navigator.serviceWorker.ready.then(r => r.showNotification("Test"))`. If that shows
+   nothing either, the operating system is hiding the browser's notifications.
+3. **Network:** in Chrome, `chrome://gcm-internals` → Start Recording shows whether the
+   message reached the browser. Networks that block Google's push connection (port
+   5228) prevent delivery.
+
+Manual check (2026-12-15): Chrome on macOS, real FCM, throwaway stack: subscription,
+test push and display confirmed after enabling Chrome in macOS notification settings.
+
 ## Limits
 
 - Delivery depends on the browser's push service and the device being online; there is
