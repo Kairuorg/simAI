@@ -189,7 +189,9 @@
   .char.c4 { --ink: #1f1a17; }
   .c4 .skin { fill: var(--skin); stroke: rgba(0,0,0,.08); stroke-width: 1.5; }
   .c4 .hair-back *, .c4 .bangs { fill: var(--hair); }
-  .c4 .h-buns, .c4 .h-tails, .c4 .h-bob { display: none; }
+  .c4 .h-buns, .c4 .h-tails, .c4 .h-bob, .c4 .h-braids { display: none; }
+  .c4[data-hair="braids"] .h-braids { display: inline; }
+  .c4 .h-braids .bseg { stroke: color-mix(in srgb, var(--hair) 62%, #000); stroke-width: .9; }
   .c4[data-hair="buns"] .h-buns, .c4[data-hair="tails"] .h-tails, .c4[data-hair="bob"] .h-bob { display: inline; }
   .c4 .eye.glint { fill: #fff; }
   .c4 .brow { stroke: color-mix(in srgb, var(--hair) 75%, #000); stroke-width: 2.2; }
@@ -234,10 +236,11 @@
     <section class="card featured">
       <h2>D · Sim</h2><span class="tag">Uygulamanın adına uyumlu kız karakter · önerilen</span>
       <div class="stage">
-        <svg class="char c4" data-hair="buns" style="--hair:#5a3825;--skin:#f8dcc4" viewBox="0 0 120 128" width="170" height="181" role="img" aria-label="Sim karakteri">
+        <svg class="char c4" data-hair="braids" style="--hair:#5a3825;--skin:#f8dcc4" viewBox="0 0 120 128" width="170" height="181" role="img" aria-label="Sim karakteri">
           <circle class="ripple tone" cx="60" cy="64" r="46" /><circle class="ripple r2 tone" cx="60" cy="64" r="46" />
           <g class="bodyg">
             <g class="hair-back">
+              <g class="h-braids"><ellipse class="bseg" cx="31" cy="60" rx="5" ry="8" /><ellipse class="bseg" cx="89" cy="60" rx="5" ry="8" /><ellipse class="bseg" cx="29.0" cy="68" rx="5" ry="4.6" /><ellipse class="bseg" cx="28.4" cy="75" rx="5" ry="4.6" /><ellipse class="bseg" cx="28.8" cy="82" rx="5" ry="4.6" /><ellipse class="bseg" cx="29.6" cy="89" rx="5" ry="4.6" /><path class="bseg" d="M27.1 95 l-1 5 h7 l-1 -5 z" /><circle class="tie tonefill" cx="29.6" cy="94" r="2.4" /><ellipse class="bseg" cx="91.0" cy="68" rx="5" ry="4.6" /><ellipse class="bseg" cx="91.6" cy="75" rx="5" ry="4.6" /><ellipse class="bseg" cx="91.2" cy="82" rx="5" ry="4.6" /><ellipse class="bseg" cx="90.4" cy="89" rx="5" ry="4.6" /><path class="bseg" d="M87.9 95 l-1 5 h7 l-1 -5 z" /><circle class="tie tonefill" cx="90.4" cy="94" r="2.4" /></g>
               <g class="h-buns"><circle cx="37" cy="39" r="10" /><circle cx="83" cy="39" r="10" /></g>
               <g class="h-tails"><ellipse cx="31" cy="79" rx="6" ry="12" /><ellipse cx="89" cy="79" rx="6" ry="12" /></g>
               <path class="h-bob" d="M26 70 C24 40 40 28 60 28 C80 28 96 40 94 70 L94 86 Q94 93 87 93 L33 93 Q26 93 26 86 Z" />
@@ -258,7 +261,7 @@
         </svg>
       </div>
       <div class="opts">
-        <label>Saç <select id="hair"><option value="buns">İki topuz</option><option value="tails">İki kuyruk</option><option value="bob">Kısa küt</option></select></label>
+        <label>Saç <select id="hair"><option value="braids" selected>İki örgü</option><option value="buns">İki topuz</option><option value="tails">İki kuyruk</option><option value="bob">Kısa küt</option></select></label>
         <label>Saç rengi <select id="haircolor"><option value="#2b2422">Siyah</option><option value="#5a3825" selected>Kahverengi</option><option value="#8a4b2a">Kestane</option><option value="#d9a75a">Sarı</option><option value="#b5532c">Kızıl</option></select></label>
         <label>Ten <select id="skin"><option value="#f8dcc4">Açık</option><option value="#e8b98f">Buğday</option><option value="#b9825a">Esmer</option><option value="#7a4e33">Koyu</option></select></label>
       </div>
