@@ -118,3 +118,15 @@ describe("quote follow-up helpers", () => {
     expect(parseKeywords(Array.from({ length: 12 }, (_, i) => `k${i}`).join(","))).toHaveLength(10);
   });
 });
+
+describe("safeHttpLink", () => {
+  it("keeps only absolute http(s) links", async () => {
+    const { safeHttpLink } = await import("@/lib/api");
+    expect(safeHttpLink("https://news.example.test/a?b=1")).toBe("https://news.example.test/a?b=1");
+    expect(safeHttpLink("http://news.example.test/")).toBe("http://news.example.test/");
+    expect(safeHttpLink("javascript:alert(1)")).toBeNull();
+    expect(safeHttpLink("data:text/html,<b>x</b>")).toBeNull();
+    expect(safeHttpLink("/relative")).toBeNull();
+    expect(safeHttpLink(null)).toBeNull();
+  });
+});

@@ -115,6 +115,12 @@ class Settings(BaseSettings):
     # VAPID "sub" claim (a mailto: or https: contact URL). Default: the public origin.
     webpush_subject: str | None = None
     webpush_ttl_seconds: int = Field(default=24 * 3600, ge=60, le=4 * 7 * 24 * 3600)
+    # --- Outbound requests to owner-chosen URLs: RSS, MCP (Phase 6.4, core/netguard.py) ---
+    # Hosts exempt from the "globally routable address" check (e.g. an intranet feed).
+    outbound_allow_hosts: str = ""
+    # Plain-http feed/MCP URLs: tests and E2E only; refused in prod.
+    outbound_allow_http: bool = False
+    feeds_max_per_owner: int = Field(default=50, ge=0, le=500)
     # How often a connected account's grant is verified by a refresh.
     integration_health_hours: float = Field(default=6.0, gt=0)
 
@@ -144,6 +150,8 @@ class Settings(BaseSettings):
                 raise ValueError("Google endpoints must use https in prod")
             if self.webpush_allow_http:
                 raise ValueError("SIMAI_WEBPUSH_ALLOW_HTTP is not allowed in prod")
+            if self.outbound_allow_http:
+                raise ValueError("SIMAI_OUTBOUND_ALLOW_HTTP is not allowed in prod")
         return self
 
     @property
@@ -154,6 +162,12 @@ class Settings(BaseSettings):
     @property
     def webpush_hosts(self) -> list[str]:
         return [h.strip().lower() for h in self.webpush_endpoint_hosts.split(",") if h.strip()]
+
+    @property
+    def outbound_hosts(self) -> frozenset[str]:
+        return frozenset(
+            h.strip().rstrip(".").lower() for h in self.outbound_allow_hosts.split(",") if h.strip()
+        )
 
     @property
     def webpush_contact(self) -> str:

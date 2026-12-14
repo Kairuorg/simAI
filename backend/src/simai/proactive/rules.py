@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field
 
 from simai.core.classification import ToolCategory
+from simai.core.text import fold
 from simai.profile.service import Autonomy
 
 EVENT_TYPE_PATTERN = r"^simai(\.[a-z_]+)+(\.\*)?$"
@@ -108,7 +109,8 @@ def _compare(op: str, actual: Any, expected: Any) -> bool:
         return isinstance(expected, list) and actual in expected
     if op == "contains":
         if isinstance(actual, str) and isinstance(expected, str):
-            return expected.casefold() in actual.casefold()
+            # Turkish-aware: "fiyat" matches "FİYAT" and "Fiyat" (see core.text.fold).
+            return fold(expected) in fold(actual)
         return isinstance(actual, list) and expected in actual
     numeric = (int, float)
     if not isinstance(actual, numeric) or not isinstance(expected, numeric):

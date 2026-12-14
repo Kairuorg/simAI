@@ -108,6 +108,25 @@ tries to close the block and open a `<system>` tag.
   caching, no fetch handler); a per-device switch, test button and device list on the
   Notifications page.
 
+### RSS and the outbound SSRF guard (6.4)
+- `core/netguard.py` is the only way to reach an owner-chosen URL (RSS now, MCP in 6.5):
+  resolve once, require every address to be global (IPv4 inside IPv6 unwrapped), pin the
+  connection to that address (httpx2 `sni_hostname` keeps TLS verification on the name;
+  checked against a real site: a wrong SNI fails verification), re-check every redirect
+  (max 3), 2 MB / 10 s limits, `trust_env=False`, a fresh client per request so a pooled
+  connection is never reused for another name. `SIMAI_OUTBOUND_ALLOW_HOSTS` is the only
+  exception (operator choice; E2E uses it for `host.docker.internal`).
+- New module `feeds` (same layer as `integrations`): `feeds` / `feed_items` tables
+  (migration 0009), `defusedxml` parser for RSS 2.0, RSS 1.0 and Atom producing plain
+  text only. The scheduler enqueues `feed.poll` jobs for due feeds; the worker fetches
+  outside any transaction, then stores new items and emits `simai.feed.item` events
+  (source `rss`, so triggered runs are tainted) in one transaction. The first fetch is a
+  silent baseline. Backoff on failure, conditional GET, retention 30 days / 500 per feed.
+- Title alerts are ordinary rules (`feed_id eq`, `title contains`). Rule `contains` now
+  folds Turkish letters (`core/text.py`, moved from memory): "FİYAT" did not match
+  "fiyat" with `casefold()`.
+- Chat tool `feeds_recent`: read-only, untrusted output.
+
 ### Model gateway: small answers
 Requests that asked for fewer than `MIN_OUTPUT_TOKENS` (1,024) output tokens were always
 skipped as "over budget" on paid models. The minimum is now the smaller of the two.

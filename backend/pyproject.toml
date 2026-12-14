@@ -18,6 +18,7 @@ dependencies = [
     "tzdata",
     "anthropic>=2.14.0",
     "httpx2>=2.16.2",
+    "defusedxml>=0.7.1",
 ]
 
 [dependency-groups]
@@ -61,7 +62,7 @@ ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0917"]
 "src/simai/proactive/{engine,service}.py" = ["RUF001"]  # Turkish notification text
 # SQL is assembled from module constants only; every value is a bound parameter.
 "src/simai/memory/retrieval.py" = ["S608"]
-"src/simai/memory/text.py" = ["RUF001"]  # Turkish letters are intentional
+"src/simai/core/text.py" = ["RUF001"]  # Turkish letters are intentional
 "src/simai/runtime/__init__.py" = ["RUF001"]  # Turkish notification text
 "src/simai/workflows/{briefing,followup}.py" = ["RUF001", "RUF002"]  # Turkish text, typographic dashes
 
@@ -101,7 +102,7 @@ layers = [
     "simai.chat | simai.proactive | simai.workflows",
     "simai.harness",
     "simai.context",
-    "simai.memory | simai.notes | simai.goals | simai.notify | simai.integrations",
+    "simai.memory | simai.notes | simai.goals | simai.notify | simai.integrations | simai.feeds",
     "simai.tools",
     "simai.policy | simai.llm",
     "simai.audit",
@@ -119,6 +120,7 @@ forbidden_modules = [
     "simai.memory.tools",
     "simai.goals.tools",
     "simai.integrations",
+    "simai.feeds",
 ]
 
 [[tool.importlinter.contracts]]

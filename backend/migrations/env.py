@@ -13,6 +13,7 @@ import simai.audit.models
 import simai.auth.models
 import simai.chat.models
 import simai.context.models
+import simai.feeds.models
 import simai.goals.models
 import simai.harness.models
 import simai.integrations.models

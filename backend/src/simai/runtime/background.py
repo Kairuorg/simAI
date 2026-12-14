@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from simai.core.config import Settings
 from simai.core.db import create_engine, create_sessionmaker
 from simai.core.pg import Listener, advisory_lock
+from simai.feeds import service as feeds
 from simai.harness import engine as harness_engine
 from simai.jobs import queue as jobs
 from simai.jobs.worker import Handler, Worker
@@ -56,6 +57,7 @@ class Background:
             proactive_engine.JOB_KIND: runtime.proactive.handle_job,
             workflow_engine.START_JOB: runtime.workflows.handle_start,
             workflow_engine.STEP_JOB: runtime.workflows.handle_step,
+            feeds.POLL_JOB: runtime.feeds.handle_job,
         }
         if runtime.push is not None:
             handlers[notify.PUSH_JOB] = runtime.push.handle_job
@@ -69,7 +71,11 @@ class Background:
             poll_seconds=settings.worker_poll_seconds,
         )
         # Fired on every scheduler tick (schedules, deadlines).
-        self.scheduled: list[Task] = [runtime.proactive.tick, *(scheduled or [])]
+        self.scheduled: list[Task] = [
+            runtime.proactive.tick,
+            runtime.feeds.schedule_due,
+            *(scheduled or []),
+        ]
         self._last_maintenance = 0.0
 
     async def run(self, stop: asyncio.Event) -> None:
@@ -131,6 +137,7 @@ class Background:
             await self.runtime.proactive.purge(db)
             await self.runtime.workflows.purge(db)
             await followup.purge(db)
+            await self.runtime.feeds.purge(db)
             await self.runtime.integrations.purge_states(db)
             await db.commit()
 

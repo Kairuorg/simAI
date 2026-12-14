@@ -81,11 +81,28 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   - Connections page, Today briefing card, briefing option in Automations.
   - Migration 0005 (`integrations`, `oauth_states`, `workflow_runs`).
 
+- Phase 6 MVP-β (ADR-0016, in progress):
+  - 6.1 Workflow engine (coded steps: collect, condition, approval, model, act; one job
+    per step, outbox-style), daily briefing moved onto it; untrusted-data wrapper can no
+    longer be closed from inside (`core/untrusted.py`).
+  - 6.2 Gmail read-only (capability-based Google consent) and quote follow-up: unanswered
+    sent quotes → owner review → validated drafts that stay in SimAI; `mail_search` tool;
+    one-page Follow-ups UI. Migration 0006–0007.
+  - 6.3 Web Push: own RFC 8291/8292 implementation on `cryptography`, VAPID key in the
+    vault, allow-listed push services, payload id/title/link only, quiet hours, dead
+    subscription cleanup, service worker, per-device switch. Migration 0008.
+  - 6.4 RSS/Atom feeds (`simai.feeds`) on `defusedxml`, the outbound SSRF guard
+    `core/netguard.py` (global addresses only, IP pinning with SNI, checked redirects,
+    limits), `simai.feed.item` events (untrusted), title alerts, `feeds_recent` tool,
+    Feeds page. Migration 0009. New dependency: `defusedxml` (PSF-2.0).
+
 ### Changed
 - ADR-0012's in-process run execution and in-memory SSE bus are replaced by the worker
   and the PostgreSQL-backed bus (ADR-0014).
 
 ### Fixed
+- Rule condition `contains` now ignores Turkish letter case ("FİYAT" matches "fiyat");
+  `casefold()` turned "İ" into "i" + a combining dot.
 - Expired memories are now hard-deleted by the maintenance job (Phase 3 gap).
 - Tool output data class (`data_class_out`) now raises the run's data class (Phase 2 gap).
 - Deleting a conversation now removes its content from the runs, tool calls and

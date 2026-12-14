@@ -47,18 +47,29 @@ export SIMAI_E2E_PUSH_URL="http://localhost:${push_port}"
 (cd backend && exec uv run --quiet python tests/support/push_stub.py "${push_port}" "http://host.docker.internal:${push_port}") &
 push_pid=$!
 
+# RSS: a local fake feed host (backend/tests/support/feed_stub.py). From the containers
+# it is host.docker.internal, a private address, so the SSRF guard must allow that one
+# host explicitly; plain http is allowed for E2E only (refused in prod).
+feed_port="${SIMAI_E2E_FEED_PORT:-18437}"
+export SIMAI_OUTBOUND_ALLOW_HOSTS="host.docker.internal"
+export SIMAI_OUTBOUND_ALLOW_HTTP=true
+export SIMAI_E2E_FEED_PORT="${feed_port}"
+(cd backend && exec uv run --quiet python tests/support/feed_stub.py "${feed_port}") &
+feed_pid=$!
+
 dc() { docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml "$@"; }
 cleanup() {
-  kill "${stub_pid}" "${google_pid}" "${push_pid}" >/dev/null 2>&1 || true
+  kill "${stub_pid}" "${google_pid}" "${push_pid}" "${feed_pid}" >/dev/null 2>&1 || true
   pkill -f "tests/support/llm_stub.py ${stub_port}" >/dev/null 2>&1 || true
   pkill -f "tests/support/google_stub.py ${google_port}" >/dev/null 2>&1 || true
   pkill -f "tests/support/push_stub.py ${push_port}" >/dev/null 2>&1 || true
+  pkill -f "tests/support/feed_stub.py ${feed_port}" >/dev/null 2>&1 || true
   dc down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "${workdir}"
 }
 trap cleanup EXIT
 
-dc up -d --build --wait
+dc up -d --build --wait || { dc logs migrate api worker 2>&1 | tail -60 >&2; exit 1; }
 code="$(dc logs api 2>/dev/null | grep -oE '[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}' | tail -1)"
 [[ -n "${code}" ]] || { echo "setup code not found in api logs" >&2; exit 1; }
 

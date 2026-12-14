@@ -12,9 +12,10 @@ implemented.
 
 Import layers enforced by import-linter (higher may import lower, never the reverse):
 `api → runtime → chat | proactive | workflows → harness → context → memory | notes | goals | notify |
-integrations → tools → policy | llm → audit → auth | vault | profile | jobs → core`.
+integrations | feeds → tools → policy | llm → audit → auth | vault | profile | jobs → core`.
 Memory and retrieval decisions: ADR-0013. Jobs, worker and proactive engine: ADR-0014.
-Integrations and the daily briefing: ADR-0015.
+Integrations and the daily briefing: ADR-0015. Phase 6 (Gmail, workflow engine, Web Push,
+RSS with the outbound SSRF guard `core/netguard.py`): ADR-0016.
 
 ## 1. Product definition
 
@@ -64,6 +65,7 @@ out into its own service.
 | `tasks` | Task Manager | task lifecycle, dependencies |
 | `workflows` | Workflow Engine | deterministic workflow definitions and runs |
 | `integrations` | Integration Manager, MCP Gateway | OAuth and credentials, Google, RSS, web fetch, MCP |
+| `feeds` | Integration Manager (RSS) | RSS/Atom feeds, polling, `simai.feed.item` events (Phase 6.4) |
 | `notify` | Notification Engine | in-app, web push, email, dedupe, quiet hours |
 | `audit` | Audit and Observability | append-only audit log, OTel traces, structured logs |
 | `evals` | Evaluation Engine | evaluation adapter interface, scenario runners |

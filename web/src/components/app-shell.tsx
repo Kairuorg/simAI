@@ -16,6 +16,7 @@ type NavTarget =
   | "/goals"
   | "/automations"
   | "/followups"
+  | "/feeds"
   | "/integrations"
   | "/activity"
   | "/assistant";
@@ -27,6 +28,7 @@ const NAV: { to: NavTarget; label: MessageKey }[] = [
   { to: "/goals", label: "nav.goals" },
   { to: "/automations", label: "nav.automations" },
   { to: "/followups", label: "nav.followups" },
+  { to: "/feeds", label: "nav.feeds" },
   { to: "/integrations", label: "nav.integrations" },
   { to: "/activity", label: "nav.activity" },
   { to: "/assistant", label: "nav.assistant" },

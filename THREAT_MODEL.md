@@ -31,7 +31,7 @@ money · the host server.
 | T6 | Duplicate external side effects after retries or crashes | T | idempotency keys, `uncertain` state, no blind retries | crash-recovery tests |
 | T7 | Runaway loops and cost explosion | D / LLM10 | iteration, token, cost and time budgets, repeat detector, daily/monthly caps | budget tests |
 | T8 | Sensitive data sent to an unapproved provider | I | data_class gate in Context Engine and Gateway | routing tests |
-| T9 | SSRF / DNS rebinding through web fetch | E, I | IP-range blocks, IP pinning, redirect re-checks, limits | SSRF test corpus |
+| T9 | SSRF / DNS rebinding through web fetch | E, I | `core/netguard.py`: every resolved address must be global (IPv6-embedded IPv4 unwrapped), IP pinning with SNI, redirect re-checks, size/time limits, no env proxies; push endpoints allow-listed | `tests/unit/test_netguard.py`, `tests/integration/test_feeds.py`, `test_push.py` (Phase 6.3–6.4) |
 | T10 | Setup hijack, session theft, CSRF, XSS | S, E | setup token, secure cookies, CSRF token + Origin, CSP, sanitizing | E2E + security tests |
 | T11 | Secret leakage via logs, errors or the repo | I | redaction filter, encrypted secrets, gitleaks (pre-commit, CI, full history) | CI |
 | T12 | Supply-chain compromise (real 2026 incidents: LiteLLM on PyPI, Trivy Action) | T, E | few deps, hashed lockfiles, SHA-pinned Actions, Dependabot cooldown, zizmor, osv-scanner | CI |

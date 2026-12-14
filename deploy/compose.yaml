@@ -86,6 +86,10 @@ services:
       SIMAI_WEBPUSH_ENDPOINT_HOSTS: ${SIMAI_WEBPUSH_ENDPOINT_HOSTS:-fcm.googleapis.com,updates.push.services.mozilla.com,*.push.services.mozilla.com,*.push.apple.com,*.notify.windows.com}
       SIMAI_WEBPUSH_ALLOW_HTTP: ${SIMAI_WEBPUSH_ALLOW_HTTP:-false}
       SIMAI_WEBPUSH_SUBJECT: ${SIMAI_WEBPUSH_SUBJECT:-}
+      # Owner-chosen URLs (RSS, MCP) go through the SSRF guard (docs/integrations/feeds.md).
+      # Hosts listed here may resolve to private addresses; plain http is for E2E only.
+      SIMAI_OUTBOUND_ALLOW_HOSTS: ${SIMAI_OUTBOUND_ALLOW_HOSTS:-}
+      SIMAI_OUTBOUND_ALLOW_HTTP: ${SIMAI_OUTBOUND_ALLOW_HTTP:-false}
     volumes:
       - ${SIMAI_MASTER_KEY_PATH:-../data/secrets/master.key}:/run/simai/master.key:ro
     networks: [backend, frontend]

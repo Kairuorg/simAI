@@ -3,13 +3,13 @@
 import re
 import unicodedata
 
+from simai.core.text import fold
+
+__all__ = ["fold"]
+
 MAX_CONTENT_CHARS = 1000
 MAX_PATTERN_CHARS = 200
 
-# Turkish letters to ASCII, after lower-casing ("İ" is handled before lower()).
-_FOLD = str.maketrans(
-    {"ı": "i", "ş": "s", "ğ": "g", "ü": "u", "ö": "o", "ç": "c", "â": "a", "î": "i", "û": "u"}
-)
 _SPACE = re.compile(r"\s+")
 
 
@@ -25,17 +25,6 @@ def clean(text: str, *, limit: int = MAX_CONTENT_CHARS) -> str:
     if any(unicodedata.category(ch) in {"Cc", "Cf", "Co", "Cs"} for ch in value):
         raise InvalidMemoryError("Text contains control or format characters")
     return value
-
-
-def fold(text: str) -> str:
-    """Lower-case and map Turkish letters to ASCII so "Sütsüz", "sutsuz", "SÜTSÜZ" match.
-
-    Python's lower() turns "İ" into "i" + a combining dot; map it to plain "i" first.
-    Remaining combining marks are removed.
-    """
-    lowered = text.replace("İ", "i").replace("I", "i").lower().translate(_FOLD)
-    decomposed = unicodedata.normalize("NFKD", lowered)
-    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 
 # Function words dropped from search queries (folded forms). With OR-matching they

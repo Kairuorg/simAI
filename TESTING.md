@@ -167,6 +167,25 @@ never call Google.
   `PushManager` is replaced by an init script because headless Chromium cannot reach a
   real push service; delivery to a real browser is checked manually.
 
+## RSS and SSRF tests (Phase 6.4)
+
+- `tests/unit/test_netguard.py`: address classes (private, loopback, link-local/metadata,
+  CGNAT, multicast, IPv4-mapped, 6to4, Teredo, NAT64, zone ids); URL syntax; the
+  connection goes to the checked IP with the name in Host; DNS rebinding (second answer
+  ignored); redirect to a private host or to http refused; redirect limit; gzip bomb cut
+  at the size limit after decompression; content type; operator allow-list.
+- `tests/unit/test_feed_parser.py`: RSS 2.0 / RSS 1.0 / Atom, HTML and scripts stripped,
+  `javascript:` links dropped, relative links resolved; billion laughs, XXE and any DTD
+  refused.
+- `tests/integration/test_feeds.py` with `tests/support/feed_stub.py` (fake hosts with
+  their own DNS answers): add (baseline, no events), refusals by reason, CSRF; new items
+  emit `simai.feed.item` events with source `rss` and a title rule fires; conditional
+  GET; an automation run from a feed item is tainted and the injected
+  `</untrusted_data>` is neutralised; scheduler polling, backoff, pause; per-poll cap,
+  old items, retention, removal; `feeds_recent` output wrapped as untrusted.
+- `web/e2e/rss.spec.ts`: metadata address refused in the UI, add a feed, title alert,
+  a new item notifies after "Check now", remove.
+
 ## Security checks
 
 ```bash

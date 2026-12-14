@@ -413,7 +413,45 @@ const auto = (id: string, rest = "") => `/api/automations/${encodeURIComponent(i
 const goal = (id: string) => `/api/goals/${encodeURIComponent(id)}`;
 const note = (id: string, rest = "") => `/api/notifications/${encodeURIComponent(id)}${rest}`;
 const integ = (id: string, rest = "") => `/api/integrations/${encodeURIComponent(id)}${rest}`;
+const feed = (id: string, rest = "") => `/api/feeds/${encodeURIComponent(id)}${rest}`;
 const wfRun = (id: string, rest = "") => `/api/workflow-runs/${encodeURIComponent(id)}${rest}`;
+
+export type FeedStatus = "active" | "error" | "paused";
+
+export interface Feed {
+  id: string;
+  url: string;
+  title: string;
+  site_link: string | null;
+  interval_minutes: number;
+  status: FeedStatus;
+  last_error: string | null;
+  last_polled_at: string | null;
+  items: number;
+}
+
+export interface FeedItem {
+  id: string;
+  feed_id: string;
+  feed_title: string;
+  title: string;
+  link: string | null;
+  summary: string;
+  published_at: string | null;
+}
+
+export const FEED_ITEM_EVENT = "simai.feed.item";
+
+/** Only absolute http(s) links are rendered (feed content is untrusted). */
+export function safeHttpLink(link: string | null): string | null {
+  if (!link) return null;
+  try {
+    const url = new URL(link);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface PushDevice {
   id: string;
@@ -541,6 +579,20 @@ export const api = {
       method: "POST",
       body: JSON.stringify(endpoint ? { endpoint } : {}),
     }),
+  feeds: () => apiFetch<Feed[]>("/api/feeds"),
+  addFeed: (url: string, interval_minutes: number) =>
+    apiFetch<Feed>("/api/feeds", { method: "POST", ...json({ url, interval_minutes }) }),
+  updateFeed: (id: string, input: { interval_minutes?: number; paused?: boolean }) =>
+    apiFetch<Feed>(feed(id), { method: "PATCH", ...json(input) }),
+  refreshFeed: (id: string) =>
+    apiFetch<{ status: string }>(feed(id, "/refresh"), { method: "POST" }),
+  deleteFeed: (id: string) => apiFetch<undefined>(feed(id), { method: "DELETE" }),
+  feedItems: (filter: { feed_id?: string; q?: string } = {}) => {
+    const params = new URLSearchParams({ limit: "50" });
+    if (filter.feed_id) params.set("feed_id", filter.feed_id);
+    if (filter.q) params.set("q", filter.q);
+    return apiFetch<FeedItem[]>(`/api/feeds/items?${params.toString()}`);
+  },
   automations: () => apiFetch<Automation[]>("/api/automations"),
   createAutomation: (input: {
     name: string;
@@ -548,6 +600,7 @@ export const api = {
     cron?: string;
     timezone?: string;
     event_type?: string;
+    conditions?: { path: string; op: string; value: unknown }[];
     max_per_day?: number;
     cooldown_seconds?: number;
   }) => apiFetch<Automation>("/api/automations", { method: "POST", ...json(input) }),

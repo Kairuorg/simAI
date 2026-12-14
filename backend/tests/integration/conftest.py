@@ -31,6 +31,8 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 PUBLIC_URL = "http://localhost:8080"
 ORIGIN = PUBLIC_URL
 TABLES = (
+    "feed_items",
+    "feeds",
     "push_subscriptions",
     "push_keys",
     "quote_followups",

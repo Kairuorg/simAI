@@ -38,6 +38,7 @@ is subject to its terms. SimAI will:
 | Quote follow-ups (quote subject, recipient, draft text) | closed: 30 days; open drafts: 60 days |
 | Quote follow-up runs (the found quotes with Gmail's snippet and, after approval, the selected quote texts) and the drafting run's transcript | 30 days |
 | Web Push subscriptions (push service URL, browser keys, device label) | until you remove the device, or the browser unsubscribes |
+| RSS feed items (title, link, date, 500-char plain-text summary) | 30 days by item date; at most 500 per feed; deleted with the feed |
 | Google OAuth tokens (encrypted in the vault) | until you disconnect (then also revoked at Google) |
 | Pending OAuth authorizations | 10 minutes |
 | Audit log | 180 days |
@@ -90,6 +91,14 @@ and an in-app link, encrypted for that browser; bodies are never sent. The brows
 push service (Google, Mozilla, Apple or Microsoft, depending on the browser) learns that
 a message of a certain size was sent at a certain time. Titles may appear on the lock
 screen. Details: [docs/integrations/web-push.md](docs/integrations/web-push.md).
+
+## RSS feeds
+
+Feeds you add are fetched by your server with no cookies or credentials; the feed's
+host sees your server's IP address and when it checks. Items are stored as plain text
+(title, link, date, short summary). With a cloud model, items the assistant reads with
+`feeds_recent` or that start an automation run are sent to that model. Details:
+[docs/integrations/feeds.md](docs/integrations/feeds.md).
 
 ## Export
 

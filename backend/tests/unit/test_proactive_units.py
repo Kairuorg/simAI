@@ -176,3 +176,13 @@ def test_autonomy_only_widens_step_by_step() -> None:
     assert AUTONOMY_TOOL_CATEGORIES[Autonomy.PASSIVE] == frozenset()
     assert AUTONOMY_TOOL_CATEGORIES[Autonomy.INFORMATIVE] == {ToolCategory.READ_ONLY}
     assert ToolCategory.DESTRUCTIVE not in AUTONOMY_TOOL_CATEGORIES[Autonomy.CONTROLLED]
+
+
+def test_contains_is_turkish_aware() -> None:
+    """Feed titles are often upper case: "FİYAT" must match the condition "fiyat"."""
+    rule = [{"path": "title", "op": "contains", "value": "fiyat"}]
+    assert conditions_match(rule, {"title": "Çelik FİYAT listesi"})
+    assert conditions_match(rule, {"title": "Fiyatlar düştü"})
+    assert not conditions_match(rule, {"title": "Hava durumu"})
+    upper = [{"path": "title", "op": "contains", "value": "ÇELİK"}]
+    assert conditions_match(upper, {"title": "celik fiyatı"})

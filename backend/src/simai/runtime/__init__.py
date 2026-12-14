@@ -14,6 +14,10 @@ from simai.chat import service as chat
 from simai.context.engine import ContextEngine
 from simai.core.classification import DataClass
 from simai.core.config import Settings
+from simai.core.netguard import NetGuard, OutboundPolicy
+from simai.feeds.models import Feed, FeedItem
+from simai.feeds.service import ITEM_EVENT, Feeds
+from simai.feeds.tools import feeds_tools
 from simai.goals.tools import GOAL_TOOLS
 from simai.harness.engine import Harness
 from simai.harness.events import RunEventBus
@@ -117,6 +121,7 @@ class Runtime:
     proactive: Proactive
     integrations: Integrations
     workflows: WorkflowEngine
+    feeds: Feeds
     providers: dict[str, ChatProvider] = field(default_factory=dict[str, ChatProvider])
     calendar: CalendarProvider | None = None
     mail: MailProvider | None = None
@@ -191,9 +196,15 @@ def build_runtime(
     context = ContextEngine(
         memory, max_items=settings.memory_context_items, max_chars=settings.memory_context_chars
     )
+    feeds = Feeds(
+        sessionmaker,
+        build_guard(settings, http_transport),
+        max_feeds=settings.feeds_max_per_owner,
+    )
     integration_tools = (
         *(calendar_tools(calendar) if calendar is not None else ()),
         *(mail_tools(mail) if mail is not None else ()),
+        *feeds_tools(feeds),
     )
     registry = ToolRegistry((*tools, *memory_tools(memory), *integration_tools))
     executor = ToolExecutor(
@@ -219,6 +230,7 @@ def build_runtime(
         proactive=None,  # pyright: ignore[reportArgumentType] - set below
         integrations=integrations,
         workflows=None,  # pyright: ignore[reportArgumentType] - set below
+        feeds=feeds,
         providers=providers,
         calendar=calendar,
         mail=mail,
@@ -242,6 +254,27 @@ def build_runtime(
         emergency_stop=lambda: settings.emergency_stop,
     )
     runtime.proactive = proactive
+
+    async def feed_item_event(db: AsyncSession, feed: Feed, item: FeedItem) -> None:
+        # Source "rss" is not internal: runs triggered by it are tainted.
+        await proactive.emit(
+            db,
+            feed.owner_id,
+            type_=ITEM_EVENT,
+            source="rss",
+            dedupe_key=f"feed:{feed.id}:{item.guid_hash}",
+            payload={
+                "feed_id": str(feed.id),
+                "feed_title": feed.title,
+                "title": item.title,
+                "link": item.link,
+                "summary": item.summary,
+                "published_at": item.published_at.isoformat() if item.published_at else None,
+            },
+            subject_ref=f"feed:{feed.id}",
+        )
+
+    feeds.sink = feed_item_event
     harness.hooks[PROACTIVE_RUN] = proactive.on_run_finished
     harness.pause_hooks[PROACTIVE_RUN] = proactive.on_run_paused
     runtime.workflows = WorkflowEngine(
@@ -277,6 +310,13 @@ async def notify_reauth(db: AsyncSession, integration: Integration) -> None:
         link="/integrations",
         group_key=f"integration:{integration.id}:reauth",
     )
+
+
+def build_guard(settings: Settings, transport: httpx2.AsyncBaseTransport | None = None) -> NetGuard:
+    policy = OutboundPolicy(
+        allow_http=settings.outbound_allow_http, allow_hosts=settings.outbound_hosts
+    )
+    return NetGuard(policy, transport=transport)
 
 
 def build_push(
