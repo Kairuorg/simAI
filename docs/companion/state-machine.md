@@ -1,6 +1,6 @@
 # Companion State Machine
 
-Status: **Proposed (Companion Phase 0).** Nothing here is implemented.
+Status: **Approved design (Companion Phase 0, 2026-12-15).** Nothing here is implemented.
 
 The character shows what the SimAI server is really doing. It never animates work
 that is not happening, never looks successful after a failure, and "sleeping" never

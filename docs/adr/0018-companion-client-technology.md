@@ -1,6 +1,6 @@
 # ADR-0018: Companion client technology — Tauri 2, Expo, SVG character, local voice, push
 
-Status: Proposed (2026-12-15, Companion Phase 0; awaiting owner approval)
+Status: Accepted (2026-12-15, owner approved the Companion Phase 0 design)
 
 ## Context
 The companion needs a desktop app (macOS first), mobile apps (iOS, Android), a

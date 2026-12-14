@@ -1,6 +1,6 @@
 # Character animation and voice
 
-Status: **Proposed (Companion Phase 0).** Facts checked on 2026-12-15; *unverified*
+Status: **Approved design (Companion Phase 0, 2026-12-15).** Facts checked on 2026-12-15; *unverified*
 items are confirmed in the phase that needs them.
 
 ## 1. Animation technology

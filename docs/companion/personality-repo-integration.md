@@ -1,6 +1,6 @@
 # Personality, repository layout and integration with core SimAI
 
-Status: **Proposed (Companion Phase 0).**
+Status: **Approved design (Companion Phase 0, 2026-12-15).**
 
 ## 1. Customisable personality
 

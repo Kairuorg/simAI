@@ -1,6 +1,6 @@
 # Companion protocol (server ↔ clients)
 
-Status: **Proposed (Companion Phase 0).** Extends ADR-0006 (SSE) and
+Status: **Approved design (Companion Phase 0, 2026-12-15).** Extends ADR-0006 (SSE) and
 [event-schemas.md](../architecture/event-schemas.md); nothing here is implemented.
 
 ## 1. Transport decision

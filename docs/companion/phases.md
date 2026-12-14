@@ -1,6 +1,6 @@
 # Companion phases, acceptance criteria and ordering
 
-Status: **Proposed (Companion Phase 0).** Each phase ends with tests, a report with
+Status: **Approved design (Companion Phase 0, 2026-12-15).** Each phase ends with tests, a report with
 technical risks, and the owner's approval before the next one starts. Phases are not
 developed in parallel, except C1, which may run alongside the core roadmap.
 

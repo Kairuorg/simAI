@@ -1,7 +1,7 @@
 # Roadmap
 
 Current phase: **Phase 6 — MVP-β (in progress: 6.1 and 6.2 done; 6.3–6.5 open)**.
-Companion track: **Companion Phase 0 — design (proposed, awaiting owner approval)**; see
+Companion track: **Companion Phase 0 — design approved 2026-12-15**; C1 starts after core Phase 6; see
 [docs/companion/](docs/companion/README.md).
 Phase 0 (architecture & planning) was approved on 2026-12-14.
 Each phase ends with a report and requires explicit owner approval before the next
@@ -70,11 +70,11 @@ Phase 12 (multi-user, enterprise) is out of MVP scope.
 ## Companion track (desktop and mobile) — proposed, see docs/companion/
 Each Companion phase needs the owner's approval like a core phase. Details,
 acceptance criteria and costs: [docs/companion/phases.md](docs/companion/phases.md).
-Decisions: ADR-0017, ADR-0018 (Proposed).
+Decisions: ADR-0017, ADR-0018 (Accepted).
 
 | Phase | Scope | Earliest after |
 |---|---|---|
-| C0 | Design and technical planning (character concepts, architecture, protocol, devices, research) | — (current, awaiting approval) |
+| C0 | Design and technical planning (character concepts, architecture, protocol, devices, research) ✅ approved 2026-12-15 | — |
 | C1 | Web character: account event stream, Presence, shared state package, bubbles, personality | Core 6 |
 | C2 | macOS Desktop Companion (Tauri spike first) + minimal device pairing/tokens | Core 7 |
 | C3 | Cross-device sync: devices page, notification routing, step-up approvals | C2 |

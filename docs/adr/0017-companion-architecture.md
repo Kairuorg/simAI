@@ -1,6 +1,6 @@
 # ADR-0017: Companion architecture — one agent, thin clients, account stream, device auth
 
-Status: Proposed (2026-12-15, Companion Phase 0; awaiting owner approval)
+Status: Accepted (2026-12-15, owner approved the Companion Phase 0 design)
 
 ## Context
 Section 48 of the product brief adds a character companion for the web, macOS, iOS,

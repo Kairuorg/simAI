@@ -110,7 +110,7 @@ packages/ (Companion C1, proposed) shared TypeScript: companion-state, companion
 - [docs/architecture/event-schemas.md](docs/architecture/event-schemas.md)
 - [docs/architecture/security-model.md](docs/architecture/security-model.md)
 - [THREAT_MODEL.md](THREAT_MODEL.md)
-- [docs/companion/](docs/companion/README.md) — desktop and mobile companion (proposed)
+- [docs/companion/](docs/companion/README.md) — desktop and mobile companion (approved design)
 
 ## 7. Technology choices (proposed)
 
@@ -132,7 +132,7 @@ Microservices · one package per module · Redis + Celery + Beat · a general wo
 DSL · a graph database · Kafka/NATS · multi-user and multi-tenant support · a
 browser automation worker · native desktop/mobile apps (the Companion track, see §9).
 
-## 9. Companion clients (proposed, ADR-0017/0018)
+## 9. Companion clients (approved design, ADR-0017/0018; implementation from C1)
 
 One agent, many faces. The server runs every task and holds all state; web, desktop
 and mobile clients only render it, start tasks, collect approvals and show

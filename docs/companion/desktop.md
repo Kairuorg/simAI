@@ -1,6 +1,6 @@
 # Desktop Companion (macOS first)
 
-Status: **Proposed (Companion Phase 0).** Facts below were checked against official
+Status: **Approved design (Companion Phase 0, 2026-12-15).** Facts below were checked against official
 docs and issue trackers on 2026-12-15 (sources inline). Items marked *unverified* must
 be proven in the Phase 2 spike before we rely on them.
 

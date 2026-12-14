@@ -1,7 +1,7 @@
 # SimAI Companion — Phase 0 design set
 
-Status: **Proposed, awaiting owner approval.** No Companion code is written until the
-owner approves this set and Phase C1 (see [phases.md](phases.md)).
+Status: **Approved by the owner on 2026-12-15** (C0 design). No Companion code is
+written before core Phase 6 ends and the owner starts Phase C1 (see [phases.md](phases.md)).
 
 SimAI Companion is the face of the one SimAI agent on the web, desktop and mobile. The
 server is the brain: it runs every task, holds all memory and decides all permissions.
@@ -34,7 +34,7 @@ They never run a second agent.
 | 20 | Integration plan with core SimAI | [personality-repo-integration.md](personality-repo-integration.md) §3 |
 
 Also: personality settings and the repository layout
-([personality-repo-integration.md](personality-repo-integration.md) §1–2). Proposed ADRs:
+([personality-repo-integration.md](personality-repo-integration.md) §1–2). Accepted ADRs:
 [0017](../adr/0017-companion-architecture.md) (architecture, protocol, devices) and
 [0018](../adr/0018-companion-client-technology.md) (desktop, mobile, animation, voice,
 push).

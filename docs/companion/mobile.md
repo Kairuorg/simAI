@@ -1,6 +1,6 @@
 # Mobile Companion (iOS and Android)
 
-Status: **Proposed (Companion Phase 0).** Facts checked against official docs on
+Status: **Approved design (Companion Phase 0, 2026-12-15).** Facts checked against official docs on
 2026-12-15. Items marked *unverified* must be confirmed before the phase that needs
 them.
 

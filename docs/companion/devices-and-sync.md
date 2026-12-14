@@ -1,6 +1,6 @@
 # Devices, authentication, sync and notification routing
 
-Status: **Proposed (Companion Phase 0).** Extends ADR-0011 (sessions) and
+Status: **Approved design (Companion Phase 0, 2026-12-15).** Extends ADR-0011 (sessions) and
 [security-model.md](../architecture/security-model.md). Nothing here is implemented.
 
 ## 1. One agent, many doors
