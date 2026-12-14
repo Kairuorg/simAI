@@ -1,7 +1,5 @@
-"""Event bus, chat history, tool registry, profile names, redaction."""
+"""Chat history, tool registry, profile names, redaction."""
 
-import asyncio
-import uuid
 from datetime import UTC, datetime
 
 import pytest
@@ -11,47 +9,12 @@ from simai.chat.models import Message
 from simai.chat.service import _history  # pyright: ignore[reportPrivateUsage]
 from simai.core.classification import ToolCategory
 from simai.core.logging import REDACTED, is_sensitive_key, redact_value
-from simai.harness import events as events_module
-from simai.harness.events import RunEventBus
 from simai.notes.tools import CreateNoteParams
 from simai.profile.service import InvalidProfileError, normalize_name
 from simai.runtime import BUILTIN_TOOLS
 from simai.tools.executor import _validation_message  # pyright: ignore[reportPrivateUsage]
 from simai.tools.registry import ToolRegistry
 from simai.tools.spec import Tool
-
-
-async def test_event_bus_replay_resume_and_close() -> None:
-    bus = RunEventBus()
-    run_id = uuid.uuid4()
-    for i in range(3):
-        await bus.publish(run_id, "text.delta", {"i": i})
-    await bus.close(run_id)
-    everything = [e async for e in bus.subscribe(run_id)]
-    assert [e.seq for e in everything if e] == [1, 2, 3]
-    tail = [e async for e in bus.subscribe(run_id, after=2)]
-    assert [e.data for e in tail if e] == [{"i": 2}]
-    assert [e async for e in bus.subscribe(uuid.uuid4())] == []
-
-
-async def test_event_bus_live_delivery_and_keepalive(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(events_module, "KEEPALIVE_SECONDS", 0.01)
-    bus = RunEventBus()
-    run_id = uuid.uuid4()
-    await bus.publish(run_id, "run.status", {"status": "queued"})
-    received: list[str | None] = []
-
-    async def consume() -> None:
-        async for event in bus.subscribe(run_id):
-            received.append(event.type if event else None)
-
-    task = asyncio.create_task(consume())
-    await asyncio.sleep(0.05)
-    await bus.publish(run_id, "text.delta", {"text": "a"})
-    await bus.close(run_id)
-    await asyncio.wait_for(task, 1)
-    assert received[0] == "run.status" and received[-1] == "text.delta"
-    assert None in received  # at least one keep-alive tick while idle
 
 
 def _msg(role: str, content: str, status: str = "ok") -> Message:

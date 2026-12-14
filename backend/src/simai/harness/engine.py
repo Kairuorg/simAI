@@ -5,6 +5,10 @@
 Each model call and each tool step is checkpointed to ``runs.checkpoint``. Budgets
 (iterations, per-run cost, daily cost, wall clock) are checked in code before every
 model call; the gateway additionally caps ``max_tokens`` to what the budget can pay.
+
+Runs execute in a worker process as ``run.execute`` jobs (ADR-0014). A run that was
+executing when its worker died is resumed from the checkpoint by the next worker:
+tool calls caught mid-execution become ``uncertain`` and are never re-run.
 """
 
 import asyncio
@@ -12,18 +16,19 @@ import logging
 import secrets
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Protocol
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from simai.audit import service as audit
 from simai.core.classification import DataClass
 from simai.core.clock import utcnow
 from simai.core.hashing import hash_json
+from simai.core.pg import advisory_lock
 from simai.harness.events import RunEventBus
 from simai.harness.models import Run
 from simai.harness.state import (
@@ -34,6 +39,9 @@ from simai.harness.state import (
     RunStatus,
     RunUsage,
 )
+from simai.jobs import queue as jobs
+from simai.jobs.models import Job
+from simai.jobs.worker import RetryLater
 from simai.llm import usage as usage_ledger
 from simai.llm.errors import BudgetExhaustedError, ModelError
 from simai.llm.gateway import CallContext, ModelGateway
@@ -44,6 +52,8 @@ from simai.tools.executor import ExecContext, ToolExecutor, ToolOutcome
 logger = logging.getLogger(__name__)
 
 REPEAT_LIMIT = 3  # the same tool with the same arguments this many times → stop
+JOB_KIND = "run.execute"
+TEXT_FLUSH_SECONDS = 0.05  # streamed text is batched into events this often
 
 
 class CompletionHook(Protocol):
@@ -52,6 +62,49 @@ class CompletionHook(Protocol):
     async def __call__(
         self, db: AsyncSession, run: Run, text: str, outcome: str
     ) -> dict[str, Any]: ...
+
+
+class PauseHook(Protocol):
+    """Called when a run starts waiting for approval (e.g. to notify the owner)."""
+
+    async def __call__(self, db: AsyncSession, run: Run, pending: int) -> None: ...
+
+
+class _TextBatcher:
+    """Coalesces streamed text deltas so each token is not a database write.
+
+    Text is published at most ``TEXT_FLUSH_SECONDS`` after it arrives, even if the
+    stream then stalls.
+    """
+
+    def __init__(self, publish: Callable[[str], Awaitable[None]]) -> None:
+        self._publish = publish
+        self._parts: list[str] = []
+        self._lock = asyncio.Lock()
+        self._timer: asyncio.Task[None] | None = None
+
+    async def add(self, text: str) -> None:
+        self._parts.append(text)
+        if self._timer is None or self._timer.done():
+            self._timer = asyncio.create_task(self._later())
+
+    async def _later(self) -> None:
+        await asyncio.sleep(TEXT_FLUSH_SECONDS)
+        try:
+            await self.flush()
+        except Exception:
+            logger.warning("text_delta_publish_failed", exc_info=True)
+
+    async def flush(self) -> None:
+        async with self._lock:
+            if self._parts:
+                text, self._parts = "".join(self._parts), []
+                await self._publish(text)
+
+    async def close(self) -> None:
+        await self.flush()
+        if self._timer is not None:
+            self._timer.cancel()
 
 
 def _start_of_utc_day(now: datetime) -> datetime:
@@ -67,16 +120,17 @@ class Harness:
         bus: RunEventBus,
         *,
         hooks: dict[str, CompletionHook] | None = None,
+        pause_hooks: dict[str, PauseHook] | None = None,
         clock: Callable[[], datetime] = utcnow,
     ) -> None:
         self._sessionmaker = sessionmaker
+        self._engine: Any = sessionmaker.kw["bind"]
         self.gateway = gateway
         self.executor = executor
         self.bus = bus
         self.hooks: dict[str, CompletionHook] = dict(hooks or {})
+        self.pause_hooks: dict[str, PauseHook] = dict(pause_hooks or {})
         self._clock = clock
-        self._tasks: set[asyncio.Task[None]] = set()
-        self._locks: dict[uuid.UUID, asyncio.Lock] = {}
 
     # ----- lifecycle -------------------------------------------------------------
 
@@ -94,12 +148,16 @@ class Harness:
         timezone: str,
         budgets: RunBudgets,
         context: str | None = None,
+        tools: list[str] | None = None,
+        actor: str = "user",
+        tainted: bool = False,
     ) -> Run:
+        offered = self.executor.offered_tools()
         checkpoint = Checkpoint(
             system=system,
             messages=messages,
             history_len=len(messages),
-            tools=self.executor.offered_tools(),
+            tools=offered if tools is None else [t for t in offered if t in tools],
             data_class=data_class,
             timezone=timezone,
             context=context if messages else None,
@@ -114,13 +172,14 @@ class Harness:
             budgets=budgets.model_dump(mode="json"),
             usage=RunUsage().model_dump(mode="json"),
             checkpoint=checkpoint.model_dump(mode="json"),
+            tainted=tainted,
         )
         db.add(run)
         await db.flush()
         await audit.record(
             db,
             action="run.created",
-            actor="user",
+            actor=actor,
             owner_id=owner_id,
             target=trigger_ref,
             run_id=run.id,
@@ -129,20 +188,41 @@ class Harness:
         )
         return run
 
-    def start(self, run_id: uuid.UUID) -> asyncio.Task[None]:
-        task = asyncio.create_task(self.execute(run_id), name=f"run-{run_id}")
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-        return task
+    async def enqueue(self, db: AsyncSession, run: Run, reason: str) -> None:
+        """Queue the run for a worker in the caller's transaction (start or resume).
 
-    async def wait_idle(self) -> None:
-        while self._tasks:
-            await asyncio.gather(*list(self._tasks), return_exceptions=True)
+        ``reason`` makes the job unique, e.g. ``start`` or ``approval:<id>``. A
+        "queued" event is written in the same transaction, so it precedes the worker's.
+        """
+        await jobs.enqueue(
+            db,
+            JOB_KIND,
+            {"run_id": str(run.id)},
+            owner_id=run.owner_id,
+            dedupe_key=f"run:{run.id}:{reason}",
+            max_attempts=20,
+        )
+        await self.bus.publish(run.id, "run.status", {"status": RunStatus.QUEUED}, db=db)
 
-    async def shutdown(self) -> None:
-        for task in list(self._tasks):
-            task.cancel()
-        await asyncio.gather(*list(self._tasks), return_exceptions=True)
+    async def handle_job(self, job: Job) -> None:
+        """Worker entry point. One worker at a time may drive a run (advisory lock)."""
+        run_id = uuid.UUID(str(job.payload["run_id"]))
+        async with advisory_lock(self._engine, f"run:{run_id}") as acquired:
+            if not acquired:
+                raise RetryLater(1.0)
+            await self.execute(run_id)
+
+    @staticmethod
+    async def count_runs(
+        db: AsyncSession, owner_id: uuid.UUID, *, kind: str, since: datetime
+    ) -> int:
+        return (
+            await db.execute(
+                select(func.count()).where(
+                    Run.owner_id == owner_id, Run.kind == kind, Run.created_at > since
+                )
+            )
+        ).scalar_one()
 
     async def active_run(self, db: AsyncSession, trigger_ref: str) -> Run | None:
         return (
@@ -196,39 +276,48 @@ class Harness:
         else:
             await db.commit()
 
-    async def recover(self) -> int:
-        """At startup: runs interrupted mid-step fail; runs awaiting approval are kept."""
+    async def reconcile(self) -> int:
+        """Queue runs that are active but have no job (e.g. created before an upgrade)."""
         async with self._sessionmaker() as db:
-            await self.executor.mark_interrupted(db)
-            rows = await db.execute(
-                select(Run).where(Run.status.in_([RunStatus.QUEUED, RunStatus.EXECUTING]))
+            runs = list(
+                (
+                    await db.execute(
+                        select(Run).where(Run.status.in_([RunStatus.QUEUED, RunStatus.EXECUTING]))
+                    )
+                ).scalars()
             )
-            runs = list(rows.scalars())
-            for run in runs:
-                await self._fail(
-                    db, run, "interrupted", "The server restarted while this run was active."
-                )
+            orphans = [
+                run
+                for run in runs
+                if not await jobs.has_active(db, JOB_KIND, "run_id", str(run.id))
+            ]
+            for run in orphans:
+                await self.enqueue(db, run, "reconcile")
             await db.commit()
-            return len(runs)
+            return len(orphans)
 
     async def expire_approvals(self) -> int:
         """Expire overdue approvals and resume their runs so the model learns the outcome."""
         async with self._sessionmaker() as db:
             expired = await approvals.expire_due(db, self._clock())
+            for approval in expired:
+                run = await db.get(Run, approval.run_id)
+                if run is not None and run.status == RunStatus.AWAITING_APPROVAL:
+                    await self.enqueue(db, run, f"expired:{approval.id}")
             await db.commit()
-        for run_id in {a.run_id for a in expired}:
-            self.start(run_id)
         return len(expired)
 
     # ----- execution --------------------------------------------------------------
 
     async def execute(self, run_id: uuid.UUID) -> None:
-        lock = self._locks.setdefault(run_id, asyncio.Lock())
-        async with lock, self._sessionmaker() as db:
+        """Drive a run until it finishes or waits. The caller holds the run's lock."""
+        async with self._sessionmaker() as db:
             run = await db.get(Run, run_id)
-            if run is None or run.status not in {RunStatus.QUEUED, RunStatus.AWAITING_APPROVAL}:
+            if run is None or run.status not in ACTIVE_STATUSES:
                 return
             try:
+                if run.status == RunStatus.EXECUTING:
+                    await self._recover(db, run)
                 await self._drive(db, run)
             except Exception:
                 logger.exception("run_crashed", extra={"run_id": str(run_id)})
@@ -238,14 +327,27 @@ class Harness:
                     await self._fail(
                         db, run, "internal_error", "Unexpected error in the agent loop."
                     )
-        if not lock.locked():
-            self._locks.pop(run_id, None)
+
+    async def _recover(self, db: AsyncSession, run: Run) -> None:
+        """The previous worker died mid-run: settle its in-flight tool calls, then continue."""
+        interrupted = await self.executor.mark_interrupted(db, run_id=run.id)
+        await audit.record(
+            db,
+            action="run.recovered",
+            actor="system",
+            owner_id=run.owner_id,
+            run_id=run.id,
+            trace_id=run.trace_id,
+            details={"interrupted_tool_calls": interrupted},
+        )
+        await db.commit()
+        await self.bus.publish(run.id, "run.recovered", {})
 
     async def _drive(self, db: AsyncSession, run: Run) -> None:
         cp = Checkpoint.model_validate(run.checkpoint)
         budgets = RunBudgets.model_validate(run.budgets)
         usage = RunUsage.model_validate(run.usage)
-        resumed = run.status == RunStatus.AWAITING_APPROVAL
+        resumed = run.status != RunStatus.QUEUED
         run.status = RunStatus.EXECUTING
         run.started_at = run.started_at or self._clock()
         await audit.record(
@@ -263,24 +365,17 @@ class Harness:
 
         if cp.pending is not None and not await self._resolve_pending(db, run, cp, usage):
             return
-
+        if not await self._answer_dangling_turn(db, run, cp, usage):
+            return
         while True:
-            if await self._cancelled(db, run, cp):
-                return
-            if time.monotonic() - segment_started > budgets.wall_clock_seconds:
-                await self._fail(db, run, "budget_exceeded", "Time limit reached.", cp=cp)
-                return
-            if cp.iteration >= budgets.max_iterations:
-                await self._fail(db, run, "budget_exceeded", "Step limit reached.", cp=cp)
-                return
-            cap = await self._remaining_cost(db, run, budgets, usage)
-            if cap <= 0:
-                await self._fail(db, run, "budget_exceeded", "Cost limit reached.", cp=cp)
+            cap = await self._preflight(db, run, cp, budgets, usage, segment_started)
+            if cap is None:
                 return
 
-            async def on_text(text: str) -> None:
+            async def publish_text(text: str) -> None:
                 await self.bus.publish(run.id, "text.delta", {"text": text})
 
+            batcher = _TextBatcher(publish_text)
             try:
                 result = await self.gateway.stream(
                     db,
@@ -292,15 +387,18 @@ class Harness:
                     ),
                     route=run.route,
                     ctx=CallContext(owner_id=run.owner_id, run_id=run.id, trace_id=run.trace_id),
-                    on_text=on_text,
+                    on_text=batcher.add,
                     cost_cap=cap,
                 )
             except BudgetExhaustedError:
+                await batcher.close()
                 await self._fail(db, run, "budget_exceeded", "Cost limit reached.", cp=cp)
                 return
             except ModelError as exc:
+                await batcher.close()
                 await self._fail(db, run, exc.kind, str(exc), cp=cp)
                 return
+            await batcher.close()
 
             cp.iteration += 1
             usage.add_call(result.result.usage, result.cost, result.model.id)
@@ -324,6 +422,50 @@ class Harness:
             outcome = {"refusal": "refusal", "max_tokens": "truncated"}.get(stop, "ok")
             await self._finish(db, run, RunStatus.COMPLETED, outcome=outcome, cp=cp)
             return
+
+    async def _preflight(
+        self,
+        db: AsyncSession,
+        run: Run,
+        cp: Checkpoint,
+        budgets: RunBudgets,
+        usage: RunUsage,
+        segment_started: float,
+    ) -> Decimal | None:
+        """Checks before a model call. Returns the cost cap, or None if the run stopped."""
+        if await self._cancelled(db, run, cp):
+            return None
+        reason = None
+        if time.monotonic() - segment_started > budgets.wall_clock_seconds:
+            reason = "Time limit reached."
+        elif cp.iteration >= budgets.max_iterations:
+            reason = "Step limit reached."
+        cap = await self._remaining_cost(db, run, budgets, usage)
+        if reason is None and cap <= 0:
+            reason = "Cost limit reached."
+        if reason is not None:
+            await self._fail(db, run, "budget_exceeded", reason, cp=cp)
+            return None
+        return cap
+
+    async def _answer_dangling_turn(
+        self, db: AsyncSession, run: Run, cp: Checkpoint, usage: RunUsage
+    ) -> bool:
+        """After a crash between the model's turn and its tool results, finish that turn.
+
+        Returns False if the run stopped or is waiting.
+        """
+        if cp.pending is not None or len(cp.messages) <= cp.history_len:
+            return True
+        last = cp.messages[-1]
+        if last.role != "assistant":
+            return True
+        uses = [b for b in last.content if isinstance(b, ToolUseBlock)]
+        if not uses:
+            await self._finish(db, run, RunStatus.COMPLETED, outcome="ok", cp=cp)
+            return False
+        # Same seq numbers as before the crash, so finished calls are found, not re-run.
+        return await self._run_tools(db, run, cp, usage, uses)
 
     async def _cancelled(self, db: AsyncSession, run: Run, cp: Checkpoint) -> bool:
         """Finish the run as cancelled if the owner asked; checked between steps."""
@@ -432,6 +574,12 @@ class Harness:
 
     async def _pause(self, db: AsyncSession, run: Run) -> None:
         run.status = RunStatus.AWAITING_APPROVAL
+        hook = self.pause_hooks.get(run.kind)
+        if hook is not None:
+            pending = await approvals.list_for_owner(
+                db, run.owner_id, status="pending", run_id=run.id
+            )
+            await hook(db, run, len(pending))
         await audit.record(
             db,
             action="run.awaiting_approval",

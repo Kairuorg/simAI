@@ -61,7 +61,13 @@ function Bubble({
   );
 }
 
-function ApprovalCard({ approval, onDecided }: { approval: Approval; onDecided: () => void }) {
+export function ApprovalCard({
+  approval,
+  onDecided,
+}: {
+  approval: Approval;
+  onDecided: () => void;
+}) {
   const { t, locale } = useI18n();
   const decide = useMutation({
     mutationFn: (verdict: "approve" | "reject") => api.decideApproval(approval.id, verdict),

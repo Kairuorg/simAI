@@ -79,6 +79,29 @@ SIMAI_TEST_DATABASE_URL=... uv run pytest -m eval -s tests/integration/test_memo
   They print recall@1/3/5 and MRR with real `bge-m3`, and retrieval latency over 5,000
   synthetic memories.
 
+## Proactive tests (Phase 4)
+
+- `tests/integration/test_jobs.py`: enqueue dedupe, `SKIP LOCKED` claims, lease
+  expiry → dead letter, backoff, retry/release, advisory locks, run-event replay and
+  live delivery, retention, and a **real-process crash test**: a `python -m simai
+  worker` subprocess is `SIGKILL`ed mid-run and a second worker resumes the run
+  (`run.recovered` once, two attempts, the stream completes).
+- `tests/integration/test_chat_runtime.py::test_interrupted_run_resumes_and_never_repeats_the_tool`:
+  an interrupted tool call becomes `uncertain` and is not executed again.
+- `tests/integration/test_proactive.py`: duplicate event → one job and one firing;
+  conditions, cooldown and daily limit (also under concurrency); passive autonomy;
+  **quiet hours** (deferred, high priority bypasses); the **full chain** schedule →
+  event → rule → agent run with the test-only `FakeCalendar` → notification;
+  run-now; approval-needed notification; missed schedules; scheduler leader election;
+  goal reminders; API validation; event retention.
+- `tests/unit/test_proactive_units.py`: cron parser and DST, quiet-hours maths, rule
+  validation, conditions, templates, autonomy ordering.
+- `web/e2e/proactive.spec.ts`: autonomy and quiet hours, an automation run executed by
+  the separate worker container ending in a notification, goals with reminder rules.
+
+Integration tests run the worker embedded in the API (`SIMAI_EMBEDDED_WORKER`); the
+crash test and E2E use separate worker processes.
+
 ## Security checks
 
 ```bash

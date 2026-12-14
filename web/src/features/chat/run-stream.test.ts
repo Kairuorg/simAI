@@ -46,6 +46,13 @@ describe("applyEvent", () => {
     expect(v.lastSeq).toBe(7);
   });
 
+  it("drops partial text when a crashed run is resumed by another worker", () => {
+    let v = applyEvent(initialRun("r1"), ev("text.delta", 2, { text: "Yarım" }));
+    v = applyEvent(v, ev("run.recovered", 3, {}));
+    v = applyEvent(v, ev("text.delta", 4, { text: "Tam cevap" }));
+    expect(v.text).toBe("Tam cevap");
+  });
+
   it("ignores replayed events after a resume", () => {
     let v = applyEvent(initialRun("r1"), ev("text.delta", 1, { text: "a" }));
     v = applyEvent(v, ev("text.delta", 1, { text: "a" }));

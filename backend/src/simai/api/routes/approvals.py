@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query
 from simai.api.deps import DbDep, RuntimeDep, SessionDep, api_error
 from simai.api.routes.chat import approval_out
 from simai.audit import service as audit
+from simai.harness.models import Run
 from simai.harness.state import RunStatus
 from simai.policy import approvals
 
@@ -44,9 +45,8 @@ async def _decide(
             run_id=expired.run_id,
             details={"approval_id": str(approval_id)},
         )
+        await _resume(db, runtime, expired.run_id, f"expired:{approval_id}")
         await db.commit()
-        await runtime.bus.publish(expired.run_id, "run.status", {"status": RunStatus.QUEUED})
-        runtime.harness.start(expired.run_id)
         raise api_error(410, exc.code, str(exc)) from exc
     await audit.record(
         db,
@@ -57,10 +57,16 @@ async def _decide(
         run_id=approval.run_id,
         details={"approval_id": str(approval.id), "decision": approval.status},
     )
+    await _resume(db, runtime, approval.run_id, f"approval:{approval.id}")
     await db.commit()
-    await runtime.bus.publish(approval.run_id, "run.status", {"status": RunStatus.QUEUED})
-    runtime.harness.start(approval.run_id)
     return approval_out(approval)
+
+
+async def _resume(db: DbDep, runtime: RuntimeDep, run_id: uuid.UUID, reason: str) -> None:
+    """Queue the waiting run so the worker applies the decision."""
+    run = await db.get(Run, run_id)
+    if run is not None and run.status == RunStatus.AWAITING_APPROVAL:
+        await runtime.harness.enqueue(db, run, reason)
 
 
 @router.post("/{approval_id}/approve")

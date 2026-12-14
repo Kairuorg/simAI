@@ -1,7 +1,6 @@
 """FastAPI application factory."""
 
 import asyncio
-import contextlib
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -10,7 +9,7 @@ from datetime import timedelta
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from simai import __version__
 from simai.api.middleware import OriginCheckMiddleware, SecurityHeadersMiddleware
@@ -19,12 +18,17 @@ from simai.api.routes import activity, assistant, health, memory
 from simai.api.routes import approvals as approval_routes
 from simai.api.routes import auth as auth_routes
 from simai.api.routes import chat as chat_routes
+from simai.api.routes import proactive as proactive_routes
 from simai.auth import service as auth
 from simai.core.config import Environment, Settings, get_settings
 from simai.core.db import create_engine, create_sessionmaker
+from simai.core.pg import Listener
+from simai.harness.events import CHANNEL as RUN_EVENTS_CHANNEL
+from simai.integrations.calendar import CalendarProvider
 from simai.llm.embeddings import EmbeddingBackend
 from simai.llm.types import ChatProvider
 from simai.runtime import BUILTIN_TOOLS, Runtime, build_runtime
+from simai.runtime.background import Background
 from simai.tools.spec import Tool
 from simai.vault.keyring import Keyring
 
@@ -46,31 +50,12 @@ async def _announce_setup_code(app: FastAPI, settings: Settings) -> None:
         )
 
 
-MAINTENANCE_INTERVAL_SECONDS = 30.0
-
-
-async def _maintenance(runtime: Runtime, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
-    """Periodic housekeeping: expire overdue approvals, embed memories missing a vector."""
-    while True:
-        await asyncio.sleep(MAINTENANCE_INTERVAL_SECONDS)
-        try:
-            await runtime.harness.expire_approvals()
-        except Exception:
-            logger.exception("maintenance_failed")
-        try:
-            async with sessionmaker() as db:
-                if await runtime.memory.backfill(db):
-                    await db.commit()
-        except Exception:
-            logger.exception("memory_backfill_failed")
-
-
-async def _close_providers(runtime: Runtime) -> None:
-    for provider in runtime.providers.values():
-        close = getattr(provider, "aclose", None)
-        if close is not None:
-            with contextlib.suppress(Exception):
-                await close()
+def _start_background(
+    app: FastAPI, runtime: Runtime, engine: AsyncEngine, stop: asyncio.Event
+) -> asyncio.Task[None]:
+    """Embedded mode: run jobs and the scheduler inside the API process."""
+    app.state.background = Background(runtime, app.state.sessionmaker, engine)
+    return asyncio.create_task(app.state.background.run(stop), name="background")
 
 
 def create_app(
@@ -79,8 +64,9 @@ def create_app(
     providers: dict[str, ChatProvider] | None = None,
     tools: tuple[Tool, ...] | None = None,
     embedding_backend: EmbeddingBackend | None = None,
+    calendar: CalendarProvider | None = None,
 ) -> FastAPI:
-    """Build the app. ``providers``/``tools``/``embedding_backend`` are test overrides."""
+    """Build the app. Keyword arguments are test overrides (providers, tools, calendar...)."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -99,6 +85,7 @@ def create_app(
             providers=providers,
             tools=BUILTIN_TOOLS if tools is None else tools,
             embedding_backend=embedding_backend,
+            calendar=calendar,
         )
         app.state.runtime = runtime
         if not runtime.providers:
@@ -108,19 +95,22 @@ def create_app(
             )
         if settings.emergency_stop:
             logger.warning("EMERGENCY STOP is active: all tool calls are denied")
-        interrupted = await runtime.harness.recover()
-        if interrupted:
-            logger.warning("Marked %d interrupted runs as failed", interrupted)
+        # API processes listen for run events (SSE); workers execute runs.
+        runtime.bus.listener = Listener(engine, RUN_EVENTS_CHANNEL)
+        await runtime.bus.listener.start()
         await _announce_setup_code(app, settings)
-        maintenance = asyncio.create_task(
-            _maintenance(runtime, app.state.sessionmaker), name="maintenance"
+        stop = asyncio.Event()
+        background = (
+            _start_background(app, runtime, engine, stop) if settings.embedded_worker else None
         )
         try:
             yield
         finally:
-            maintenance.cancel()
-            await runtime.harness.shutdown()
-            await _close_providers(runtime)
+            stop.set()
+            if background is not None:
+                await background
+            await runtime.bus.listener.close()
+            await runtime.aclose()
             await engine.dispose()
 
     app = FastAPI(
@@ -160,13 +150,17 @@ def create_app(
             {"error": "internal_error", "message": "Internal server error"}, status_code=500
         )
 
-    app.include_router(health.router)
-    app.include_router(auth_routes.router)
-    app.include_router(assistant.router)
-    app.include_router(chat_routes.router)
-    app.include_router(approval_routes.router)
-    app.include_router(activity.router)
-    app.include_router(memory.router)
+    for module in (
+        health,
+        auth_routes,
+        assistant,
+        chat_routes,
+        approval_routes,
+        activity,
+        memory,
+        proactive_routes,
+    ):
+        app.include_router(module.router)
 
     app.add_middleware(OriginCheckMiddleware, allowed_origin=settings.public_origin)
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.cookie_secure)

@@ -1,6 +1,6 @@
 # Roadmap
 
-Current phase: **Phase 3 — memory (complete, awaiting owner approval for Phase 4)**.
+Current phase: **Phase 4 — proactive (complete, awaiting owner approval for Phase 5)**.
 Phase 0 (architecture & planning) was approved on 2026-12-14.
 Each phase ends with a report and requires explicit owner approval before the next
 one starts.
@@ -25,14 +25,15 @@ Memory schema, embeddings, hybrid retrieval, Context Engine + snapshots, memory 
 (list/search/edit/delete/export), candidate approval.
 **Accept:** retrieval@k threshold on the synthetic golden set; deletion removes
 embeddings (test); contradiction detection test.
-Deferred to later phases: entities, retention policies, the LLM consolidation worker
-(Phase 4, needs the job queue).
+Deferred to later phases: entities and the LLM consolidation worker. (Expired memories
+are deleted by the Phase 4 maintenance job.)
 
-## Phase 4 — Proactive
+## Phase 4 — Proactive ✅ (see docs/phase-4-report.md, ADR-0014)
 Jobs (SKIP LOCKED, leases), scheduler (leader lock), events + dedupe, rules, goals,
 in-app notifications, run recovery.
 **Accept:** kill the worker → run resumes; duplicate event → single job; quiet-hours
 test; full chain E2E with a test-only fake calendar adapter.
+Deferred: the LLM memory consolidation job, system-proposed rules, Web Push (Phase 6).
 
 ## Phase 5 — First integration → **MVP-α**
 OAuth framework (refresh, revoke, health), Google Calendar read-only, Daily Briefing workflow.

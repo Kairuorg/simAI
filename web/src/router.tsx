@@ -10,7 +10,10 @@ import { ActivityPage } from "@/routes/activity";
 import { AssistantPage } from "@/routes/assistant";
 import { LoginPage, SetupPage } from "@/routes/auth-pages";
 import { ChatPage } from "@/routes/chat";
+import { AutomationsPage } from "@/routes/automations";
+import { GoalsPage } from "@/routes/goals";
 import { MemoryPage } from "@/routes/memory";
+import { NotificationsPage } from "@/routes/notifications";
 import { TodayPage } from "@/routes/today";
 import { api } from "@/lib/api";
 
@@ -78,6 +81,27 @@ const memoryRoute = createRoute({
   component: MemoryPage,
 });
 
+const goalsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/goals",
+  beforeLoad: requireUser,
+  component: GoalsPage,
+});
+
+const automationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/automations",
+  beforeLoad: requireUser,
+  component: AutomationsPage,
+});
+
+const notificationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/notifications",
+  beforeLoad: requireUser,
+  component: NotificationsPage,
+});
+
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
@@ -103,6 +127,9 @@ export function buildRouter(queryClient: QueryClient) {
       chatRoute,
       assistantRoute,
       memoryRoute,
+      goalsRoute,
+      automationsRoute,
+      notificationsRoute,
       activityRoute,
       loginRoute,
       setupRoute,

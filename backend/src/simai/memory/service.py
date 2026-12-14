@@ -591,6 +591,31 @@ class Memory:
         )
         await db.flush()
 
+    async def purge_expired(self, db: AsyncSession, *, batch: int = 200) -> int:
+        """Retention: hard delete memories past ``expires_at`` (same as a user delete)."""
+        expired = list(
+            (
+                await db.execute(
+                    select(MemoryItem.id, MemoryItem.owner_id)
+                    .where(MemoryItem.expires_at < utcnow())
+                    .limit(batch)
+                )
+            ).all()
+        )
+        for memory_id, owner_id in expired:
+            await db.execute(delete(MemoryEmbedding).where(MemoryEmbedding.memory_id == memory_id))
+            await db.execute(delete(MemoryVersion).where(MemoryVersion.memory_id == memory_id))
+            await db.execute(delete(MemoryItem).where(MemoryItem.id == memory_id))
+            await audit.record(
+                db,
+                action="memory.expired",
+                actor="system",
+                owner_id=owner_id,
+                target=str(memory_id),
+            )
+        await db.flush()
+        return len(expired)
+
     async def export(self, db: AsyncSession, owner_id: uuid.UUID) -> list[dict[str, Any]]:
         items = await self.list_items(db, owner_id, limit=MAX_ITEMS_PER_OWNER)
         await audit.record(

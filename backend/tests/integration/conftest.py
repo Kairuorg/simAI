@@ -31,6 +31,14 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 PUBLIC_URL = "http://localhost:8080"
 ORIGIN = PUBLIC_URL
 TABLES = (
+    "rule_firings",
+    "rules",
+    "schedules",
+    "events",
+    "notifications",
+    "goals",
+    "jobs",
+    "run_events",
     "context_snapshots",
     "memory_embeddings",
     "memory_versions",
@@ -112,6 +120,11 @@ def settings(db_url: str, master_key_file: Path) -> Settings:
         database_url=db_url,  # pyright: ignore[reportArgumentType]
         public_url=PUBLIC_URL,
         master_key_file=master_key_file,
+        # Jobs and the scheduler run inside the test app, polling fast.
+        embedded_worker=True,
+        worker_poll_seconds=0.05,
+        scheduler_tick_seconds=0.1,
+        maintenance_interval_seconds=3600,
     )
 
 

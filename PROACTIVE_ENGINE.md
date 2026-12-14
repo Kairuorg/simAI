@@ -1,6 +1,20 @@
 # Proactive Engine Design
 
-Status: **Proposed (Phase 0)**.
+Status: **Implemented in Phase 4** (ADR-0014). As built:
+
+- Sources: cron schedules (with "run now"), goal deadlines (due within 24 h / overdue).
+  Webhooks, pollers and calendar/email triggers come with the integrations (Phase 5+).
+- Rules: owner-created (UI "automations", plus the reminder rule a goal can create).
+  System-proposed rules, rule versioning and per-rule budgets are not built yet.
+- Order: conditions → emergency stop (`SIMAI_EMERGENCY_STOP` skips every rule) → cooldown → daily limit → autonomy → budget (daily cost and
+  `SIMAI_PROACTIVE_MAX_RUNS_PER_DAY`) → action. Quiet hours act on notification
+  delivery (deferred, never dropped; high priority bypasses).
+- Actions: `notify` and `agent_run`. Autonomy differs from the table below: it maps
+  to the tool categories an automation run is offered, and "informative" already
+  allows read-only runs (needed by the Daily Briefing). See ADR-0014.
+- Goals: owner-created only, manual progress, read-only `goals_list` tool.
+
+The original Phase 0 design follows.
 
 ## Principle
 

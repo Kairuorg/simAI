@@ -34,15 +34,20 @@ Tested on Apple Silicon macOS with Docker Desktop:
   semantic embeddings), edit with history, delete (including vectors), export as
   JSON/Markdown, "don't remember" rules, conflict review; approved memories are used
   in chat within each model's data-class limit
+- Automations: daily or weekday schedules that run the assistant (or just remind you),
+  with autonomy levels, cooldowns, daily limits and budgets; results arrive as in-app
+  notifications, respecting quiet hours
+- Goals with due dates and reminders
+- Crash-safe background runs: a separate worker process; a run interrupted by a crash
+  resumes without repeating tool calls
 - An append-only, hash-chained audit log of every model and tool call, with verification
 - A Docker Compose development stack, CI configuration, and security checks
 
-There is no proactive behaviour yet. See [ROADMAP.md](ROADMAP.md).
+There are no external integrations yet (Google Calendar comes next). See [ROADMAP.md](ROADMAP.md).
 
 ## Planned capabilities (not implemented)
 
-- Crash-safe background runs (job queue and worker)
-- Proactive engine: schedules, external events, goals, quiet hours, rate limits
+- External event sources (webhooks, email, RSS) and Web Push notifications
 - Read-only Google Calendar and Gmail integrations (MVP), MCP later
 - Docker Compose deployment for macOS (dev) and Linux VPS (prod)
 

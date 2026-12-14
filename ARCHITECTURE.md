@@ -3,12 +3,15 @@
 Status: **Accepted (2026-12-14).** Implemented so far: Phase 1 (`core`, `auth`, `vault`,
 `api`, web shell, dev Compose stack) and Phase 2 (`llm` gateway, `harness`, `tools`,
 `policy` + approvals, `audit`, `chat`, `profile`, `notes`, `memory`, `context`,
-`runtime` wiring; chat, memory, assistant and activity pages). Runs execute inside the API process until the Phase 4
-worker exists (ADR-0012). Everything else below is design, not yet implemented.
+`runtime` wiring; chat, memory, assistant and activity pages), Phase 3 (memory) and
+Phase 4 (`jobs` queue, `worker` process with a leader-locked scheduler, Postgres-backed
+SSE events, `proactive` events/rules/schedules, `goals`, `notify`, autonomy levels;
+ADR-0014). Everything else below is design, not yet implemented.
 
 Import layers enforced by import-linter (higher may import lower, never the reverse):
-`api → runtime → chat → harness → context → memory | notes → tools → policy | llm →
-audit → auth | vault | profile → core`. Memory and retrieval decisions: ADR-0013.
+`api → runtime → chat | proactive → harness → context → memory | notes | goals | notify |
+integrations → tools → policy | llm → audit → auth | vault | profile | jobs → core`.
+Memory and retrieval decisions: ADR-0013. Jobs, worker and proactive engine: ADR-0014.
 
 ## 1. Product definition
 
@@ -28,7 +31,9 @@ It is **not** a general chatbot, a RAG demo, or a Zapier clone.
   - `api` — FastAPI: auth, REST, SSE streaming
   - `worker` — agent runs, jobs, integration calls
   - `scheduler` — cron and trigger evaluation. Single active instance, enforced
-    with a Postgres advisory-lock leader election.
+    with a Postgres advisory-lock leader election. *As built (ADR-0014): the
+    scheduler runs inside every worker process and only the lock holder ticks, so
+    Compose has `api` and `worker`, no separate scheduler service.*
 - `web` — a static Vite + React PWA, served by Caddy ([ADR-0002](docs/adr/0002-frontend-vite-spa.md))
 - `postgres` — PostgreSQL with pgvector. This is the only stateful service in the MVP:
   no Redis ([ADR-0003](docs/adr/0003-postgres-job-queue.md), [ADR-0004](docs/adr/0004-no-redis-in-mvp.md))

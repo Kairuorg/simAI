@@ -57,6 +57,8 @@ ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0917"]
 "tests/**" = ["S101", "S105", "S106", "PLR2004", "ASYNC240", "RUF001"]  # Turkish text uses dotless i
 "migrations/**" = ["N999"]
 "src/simai/chat/prompt.py" = ["E501"]  # prompt text reads better unwrapped
+"src/simai/proactive/prompt.py" = ["E501"]
+"src/simai/proactive/{engine,service}.py" = ["RUF001"]  # Turkish notification text
 # SQL is assembled from module constants only; every value is a bound parameter.
 "src/simai/memory/retrieval.py" = ["S608"]
 "src/simai/memory/text.py" = ["RUF001"]  # Turkish letters are intentional
@@ -94,19 +96,25 @@ type = "layers"
 layers = [
     "simai.api",
     "simai.runtime",
-    "simai.chat",
+    "simai.chat | simai.proactive",
     "simai.harness",
     "simai.context",
-    "simai.memory | simai.notes",
+    "simai.memory | simai.notes | simai.goals | simai.notify | simai.integrations",
     "simai.tools",
     "simai.policy | simai.llm",
     "simai.audit",
-    "simai.auth | simai.vault | simai.profile",
+    "simai.auth | simai.vault | simai.profile | simai.jobs",
     "simai.core",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Only the ToolExecutor path may reach tool handlers: harness and chat never import notes"
 type = "forbidden"
-source_modules = ["simai.harness", "simai.chat"]
-forbidden_modules = ["simai.notes", "simai.tools.builtin", "simai.memory.tools"]
+source_modules = ["simai.harness", "simai.chat", "simai.proactive"]
+forbidden_modules = [
+    "simai.notes",
+    "simai.tools.builtin",
+    "simai.memory.tools",
+    "simai.goals.tools",
+    "simai.integrations",
+]

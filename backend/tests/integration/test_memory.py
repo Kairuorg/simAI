@@ -123,6 +123,15 @@ async def test_search_respects_owner_status_sensitivity_and_expiry(db: AsyncSess
     assert ids == {visible.id, secret.id}
     assert expired.id not in ids and pending.id not in ids
 
+    # Retention: the maintenance job hard-deletes expired memories (row, versions, vectors).
+    assert await memory.purge_expired(db) == 1
+    await db.commit()
+    assert await db.get(MemoryItem, expired.id) is None
+    assert (
+        await db.execute(select(func.count()).where(MemoryVersion.memory_id == expired.id))
+    ).scalar_one() == 0
+    assert await db.get(MemoryItem, visible.id) is not None
+
 
 async def test_embedding_failure_falls_back_and_backfills(db: AsyncSession) -> None:
     fake = FakeEmbedder()

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiFetch, readCsrfToken } from "./api";
+import { ApiError, apiFetch, readCsrfToken, dailyCron, parseDailyCron } from "./api";
 
 describe("readCsrfToken", () => {
   it("reads dev and __Host- cookie names", () => {
@@ -40,5 +40,16 @@ describe("apiFetch", () => {
       status: 401,
       code: "invalid_credentials",
     } satisfies Partial<ApiError>);
+  });
+});
+
+describe("daily schedules", () => {
+  it("builds and parses daily cron expressions", () => {
+    expect(dailyCron("07:30", false)).toBe("30 7 * * *");
+    expect(dailyCron("18:05", true)).toBe("5 18 * * 1-5");
+    expect(parseDailyCron("30 7 * * *")).toEqual({ time: "07:30", weekdaysOnly: false });
+    expect(parseDailyCron("5 18 * * 1-5")).toEqual({ time: "18:05", weekdaysOnly: true });
+    expect(parseDailyCron("*/15 * * * *")).toBeNull();
+    expect(() => dailyCron("25:00", false)).toThrow();
   });
 });

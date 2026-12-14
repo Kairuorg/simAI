@@ -13,11 +13,15 @@ import simai.audit.models
 import simai.auth.models
 import simai.chat.models
 import simai.context.models
+import simai.goals.models
 import simai.harness.models
+import simai.jobs.models
 import simai.llm.models
 import simai.memory.models
 import simai.notes.models
+import simai.notify.models
 import simai.policy.models
+import simai.proactive.models
 import simai.profile.models
 import simai.tools.models
 import simai.vault.models  # noqa: F401

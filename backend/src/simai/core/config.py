@@ -79,6 +79,18 @@ class Settings(BaseSettings):
     embedding_timeout_seconds: float = Field(default=5.0, gt=0)
     memory_context_items: int = Field(default=6, ge=0, le=30)
     memory_context_chars: int = Field(default=4000, ge=0, le=50_000)
+    # Background work (ADR-0014). The worker process runs jobs and the scheduler;
+    # ``embedded_worker`` runs them inside the API process instead (tests, tiny setups).
+    embedded_worker: bool = False
+    worker_concurrency: int = Field(default=4, ge=1, le=64)
+    job_lease_seconds: float = Field(default=60.0, ge=1.0)
+    worker_poll_seconds: float = Field(default=2.0, gt=0)
+    scheduler_tick_seconds: float = Field(default=5.0, gt=0)
+    maintenance_interval_seconds: float = Field(default=30.0, gt=0)
+    # Proactive engine limits (ADR-0014).
+    proactive_max_runs_per_day: int = Field(default=20, ge=0, le=1000)
+    # A schedule missed by more than this (e.g. downtime) is skipped, not replayed.
+    schedule_catchup_seconds: float = Field(default=3600.0, ge=0)
 
     @property
     def fallback_model_ids(self) -> list[str]:

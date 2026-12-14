@@ -222,3 +222,11 @@ async def revoke_all_sessions(db: AsyncSession, user_id: uuid.UUID) -> None:
         .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
         .values(revoked_at=utcnow())
     )
+
+
+async def get_user(db: AsyncSession, user_id: uuid.UUID) -> User | None:
+    return await db.get(User, user_id)
+
+
+async def owner_ids(db: AsyncSession) -> list[uuid.UUID]:
+    return list((await db.execute(select(User.id))).scalars())

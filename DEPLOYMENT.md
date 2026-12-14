@@ -24,8 +24,13 @@ open http://localhost:8080
 
 Services: `postgres` (pgvector, internal network; dev publishes 127.0.0.1:55432),
 `migrate` (one-shot Alembic upgrade), `api` (FastAPI, uid 10001, read-only rootfs),
-and `web` (Caddy serving the SPA and proxying `/api`, uid 65534, published on
-127.0.0.1:8080 only).
+`worker` (same image, `python -m simai worker`: runs agent runs, background jobs and
+the leader-locked scheduler; no ports, uid 10001, read-only rootfs), and `web` (Caddy
+serving the SPA and proxying `/api`, uid 65534, published on 127.0.0.1:8080 only).
+
+**The worker is required.** Since Phase 4 the API only queues runs; without a running
+`worker` service chat replies and automations stay queued. You can run more than one
+worker: jobs are claimed with `SKIP LOCKED` and only one scheduler is active at a time.
 
 **Back up `data/secrets/master.key`.** Without it, stored credentials cannot be decrypted.
 
@@ -53,8 +58,21 @@ Set these in `.env` (gitignored, `chmod 600`). Never put keys in code or commits
 | `SIMAI_EMBEDDING_MODEL` | `openai_compat:bge-m3` | Memory embeddings via the OpenAI-compatible server (`ollama pull bge-m3`). Empty = keyword search only. |
 | `SIMAI_EMBEDDING_DIMS` | `1024` | Must match the embedding model. |
 
-Restart the `api` service after changing them. Prices used for the cost estimate are in
-`backend/src/simai/llm/catalog.toml` (with their source); provider invoices are authoritative.
+Restart the `api` and `worker` services after changing them. Prices used for the cost
+estimate are in `backend/src/simai/llm/catalog.toml` (with their source); provider
+invoices are authoritative.
 
-Runs execute inside the `api` process in Phase 2: restarting `api` interrupts running
-runs (they are marked failed and never replayed).
+## Worker and proactive engine (Phase 4)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SIMAI_WORKER_CONCURRENCY` | `4` | Jobs one worker runs at the same time. |
+| `SIMAI_JOB_LEASE_SECONDS` | `60` | How long a crashed worker's job stays claimed before another worker resumes it. |
+| `SIMAI_PROACTIVE_MAX_RUNS_PER_DAY` | `20` | Automation agent runs per owner per rolling 24 h (on top of the daily cost limit). |
+| `SIMAI_SCHEDULE_CATCHUP_SECONDS` | `3600` | After downtime, a missed schedule still fires once if it was due within this window. |
+| `SIMAI_EMBEDDED_WORKER` | `false` | Run the worker inside the API process (single-process setups and tests only). |
+
+Restarting or killing the worker does not lose runs: an interrupted run is resumed by
+the next worker (after the lease expires) and tool calls that were mid-flight are
+marked `uncertain`, never repeated. Stop the worker gracefully with `docker compose
+stop worker` (30 s grace period).

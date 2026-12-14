@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from simai.core.classification import DataClass
 from simai.core.config import Settings
-from simai.harness.models import Run
 from simai.harness.state import RunStatus
 from simai.llm.errors import (
     ProviderAuthError,
@@ -453,31 +452,32 @@ async def test_one_active_run_per_conversation(settings: Settings, db: AsyncSess
         gate.set()
 
 
-async def test_restart_recovery(settings: Settings, db: AsyncSession) -> None:
-    async with running(settings, db, ScriptedProvider(reply("ok"))) as env:
+async def test_interrupted_run_resumes_and_never_repeats_the_tool(
+    settings: Settings, db: AsyncSession
+) -> None:
+    """The worker dies while a tool runs: the next attempt resumes from the checkpoint.
+
+    The call caught mid-execution becomes ``uncertain`` and is not run again; the model
+    is not asked again for the turn that requested it. (Real-process kill: test_jobs.py.)
+    """
+    provider = ScriptedProvider(call("test_hang"), reply("Sonucu doğrulayamadım."))
+    async with running(settings, db, provider) as env:
         conv, run_id = await env.say("x")
+        for _ in range(300):
+            db.expire_all()
+            if (await db.execute(select(ToolCall.status))).scalar_one_or_none() == "executing":
+                break
+            await asyncio.sleep(0.02)
+        worker = env.app.state.background.worker
+        for task in list(worker._inflight):  # pyright: ignore[reportPrivateUsage]
+            task.cancel()  # the job is abandoned mid-tool, as in a crash
         await env.settle()
-        run = (await db.execute(select(Run))).scalar_one()
-        run.status = RunStatus.EXECUTING
-        db.add(
-            ToolCall(
-                owner_id=env.user_id,
-                run_id=run.id,
-                seq=1,
-                provider_call_id="tu",
-                tool_name="notes_create",
-                params={},
-                params_hash="h",
-                idempotency_key="k",
-                status="executing",
-            )
-        )
-        await db.commit()
-        assert await env.runtime.harness.recover() == 1
-        db.expire_all()
-        assert (await env.run(run_id))["error"]["kind"] == "interrupted"
-        assert (await db.execute(select(ToolCall.status))).scalar_one() == "uncertain"
-        assert conv
+        run = await env.run(run_id)
+        assert run["status"] == RunStatus.COMPLETED
+        assert [c["status"] for c in run["tool_calls"]] == ["uncertain"]
+        assert len(provider.requests) == 2
+        assert "run.recovered" in await env.audit_actions(run_id)
+        assert (await env.messages(conv))[-1]["content"] == "Sonucu doğrulayamadım."
 
 
 async def test_other_owners_cannot_see_runs(settings: Settings, db: AsyncSession) -> None:

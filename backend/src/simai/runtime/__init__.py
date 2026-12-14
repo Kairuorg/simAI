@@ -1,6 +1,7 @@
 """Composition root: builds the gateway, tools, policy and harness from settings."""
 
 import asyncio
+import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -11,9 +12,11 @@ from simai.chat import service as chat
 from simai.context.engine import ContextEngine
 from simai.core.classification import DataClass
 from simai.core.config import Settings
+from simai.goals.tools import GOAL_TOOLS
 from simai.harness.engine import Harness
 from simai.harness.events import RunEventBus
 from simai.harness.state import RunBudgets
+from simai.integrations.calendar import CalendarProvider, calendar_tools
 from simai.llm.adapters.anthropic import AnthropicProvider
 from simai.llm.adapters.openai_compat import OpenAICompatProvider
 from simai.llm.catalog import Catalog, UnknownModelError, split_model_id
@@ -24,12 +27,14 @@ from simai.memory.service import Memory
 from simai.memory.tools import memory_tools
 from simai.notes.tools import NOTE_TOOLS
 from simai.policy.engine import PolicyEngine
+from simai.proactive.engine import RUN_KIND as PROACTIVE_RUN
+from simai.proactive.engine import Proactive, RunSettings
 from simai.tools.builtin.clock import TIME_NOW
 from simai.tools.executor import ToolExecutor
 from simai.tools.registry import ToolRegistry
 from simai.tools.spec import Tool
 
-BUILTIN_TOOLS: tuple[Tool, ...] = (TIME_NOW, *NOTE_TOOLS)
+BUILTIN_TOOLS: tuple[Tool, ...] = (TIME_NOW, *NOTE_TOOLS, *GOAL_TOOLS)
 
 
 def build_providers(settings: Settings) -> dict[str, ChatProvider]:
@@ -96,6 +101,7 @@ class Runtime:
     harness: Harness
     memory: Memory
     context: ContextEngine
+    proactive: Proactive
     providers: dict[str, ChatProvider] = field(default_factory=dict[str, ChatProvider])
 
     def route_for(self, chat_model: str | None) -> list[str]:
@@ -110,6 +116,14 @@ class Runtime:
             if self.gateway.availability(m).available
         ]
         return min(allowed, key=lambda d: d.rank) if allowed else DataClass.PUBLIC
+
+    async def aclose(self) -> None:
+        """Close provider HTTP clients."""
+        for provider in self.providers.values():
+            close = getattr(provider, "aclose", None)
+            if close is not None:
+                with contextlib.suppress(Exception):
+                    await close()
 
     def budgets(self) -> RunBudgets:
         s = self.settings
@@ -129,7 +143,9 @@ def build_runtime(
     tools: tuple[Tool, ...] = BUILTIN_TOOLS,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     embedding_backend: EmbeddingBackend | None = None,
+    calendar: CalendarProvider | None = None,
 ) -> Runtime:
+    """``calendar`` is the calendar integration (Phase 5); without it there is no calendar tool."""
     providers = build_providers(settings) if providers is None else providers
     catalog = Catalog.load()
     ceilings = provider_ceilings(settings)
@@ -142,17 +158,49 @@ def build_runtime(
     context = ContextEngine(
         memory, max_items=settings.memory_context_items, max_chars=settings.memory_context_chars
     )
-    registry = ToolRegistry((*tools, *memory_tools(memory)))
+    integration_tools = calendar_tools(calendar) if calendar is not None else ()
+    registry = ToolRegistry((*tools, *memory_tools(memory), *integration_tools))
     executor = ToolExecutor(
         registry,
         PolicyEngine.load(),
         approval_ttl=timedelta(minutes=settings.approval_ttl_minutes),
         emergency_stop=lambda: settings.emergency_stop,
     )
-    bus = RunEventBus()
+    bus = RunEventBus(sessionmaker)
     harness = Harness(
         sessionmaker, gateway, executor, bus, hooks={chat.RUN_KIND: chat.on_run_finished}
     )
-    return Runtime(
-        settings, catalog, gateway, registry, executor, bus, harness, memory, context, providers
+    runtime = Runtime(
+        settings,
+        catalog,
+        gateway,
+        registry,
+        executor,
+        bus,
+        harness,
+        memory,
+        context,
+        proactive=None,  # pyright: ignore[reportArgumentType] - set below
+        providers=providers,
     )
+
+    def run_settings(chat_model: str | None) -> RunSettings:
+        route = runtime.route_for(chat_model)
+        return RunSettings(
+            route=route, budgets=runtime.budgets(), ceiling=runtime.route_ceiling(route)
+        )
+
+    proactive = Proactive(
+        sessionmaker,
+        harness,
+        registry,
+        context,
+        run_settings,
+        max_runs_per_day=settings.proactive_max_runs_per_day,
+        catchup_seconds=settings.schedule_catchup_seconds,
+        emergency_stop=lambda: settings.emergency_stop,
+    )
+    runtime.proactive = proactive
+    harness.hooks[PROACTIVE_RUN] = proactive.on_run_finished
+    harness.pause_hooks[PROACTIVE_RUN] = proactive.on_run_paused
+    return runtime

@@ -5,7 +5,9 @@ Test-only: it never runs in the application. It speaks just enough of the
 
 - a plain message gets a fixed streamed reply;
 - a message containing "sil" creates a note, then asks to delete it (needs approval);
-- after a tool result it reports whether the action was rejected.
+- after a tool result it reports whether the action was rejected;
+- the first message containing "yavaş" stalls mid-stream until ``RELEASE`` is set
+  (the worker-crash test kills the worker while it waits).
 
 Usage: python llm_stub.py [port] (binds SIMAI_E2E_STUB_HOST, default 127.0.0.1).
 """
@@ -16,6 +18,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -45,6 +48,21 @@ def _text(text: str) -> list[dict[str, Any]]:
 
 
 MEMORY = "Kahveyi sütsüz içerim."
+RELEASE = threading.Event()
+_stalled = threading.Lock()
+_stall_state = {"done": False}
+
+
+def _should_stall(messages: list[dict[str, Any]]) -> bool:
+    if messages[-1]["role"] != "user" or "yavaş" not in str(messages[-1].get("content", "")):
+        return False
+    with _stalled:
+        if _stall_state["done"]:
+            return False
+        _stall_state["done"] = True
+        return True
+
+
 EMBED_DIMS = 1024
 
 
@@ -117,9 +135,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
         chunks = plan(body["messages"])
+        stall = _should_stall(body["messages"])
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
+        if stall:
+            self.wfile.write(f"data: {json.dumps(chunks[0], ensure_ascii=False)}\n\n".encode())
+            self.wfile.flush()
+            RELEASE.wait(60)
+            return
         for chunk in [
             *chunks,
             {"choices": [], "usage": {"prompt_tokens": 50, "completion_tokens": 10}},

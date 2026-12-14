@@ -74,6 +74,11 @@ export function applyEvent(view: RunView, event: RunEventIn): RunView {
     case "text.delta":
       next.text = view.text + str(d.text);
       return next;
+    case "run.recovered":
+      // A new worker resumed the run from its checkpoint; the interrupted model turn
+      // is streamed again from the start, so drop the partial text.
+      next.text = "";
+      return next;
     case "tool.call": {
       const tool: LiveTool = {
         toolCallId: str(d.tool_call_id),
@@ -116,6 +121,7 @@ export function applyEvent(view: RunView, event: RunEventIn): RunView {
 export const EVENT_TYPES = [
   "run.status",
   "text.delta",
+  "run.recovered",
   "tool.call",
   "approval.requested",
   "context.used",

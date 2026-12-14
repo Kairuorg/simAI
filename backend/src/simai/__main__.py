@@ -1,6 +1,7 @@
 """Command-line entry point: ``python -m simai <command>``."""
 
 import argparse
+import asyncio
 import sys
 
 import uvicorn
@@ -8,6 +9,7 @@ from pydantic import ValidationError
 
 from simai.core.config import ConfigError, check_bind_safety, get_settings
 from simai.core.logging import configure_logging
+from simai.runtime.background import run_worker
 from simai.vault.keyring import generate_key_line
 
 
@@ -27,10 +29,18 @@ def _serve() -> int:
     return 0
 
 
+def _worker() -> int:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    asyncio.run(run_worker(settings))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="simai")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("serve", help="Run the API server")
+    sub.add_parser("worker", help="Run background jobs and the scheduler")
     sub.add_parser("gen-master-key", help="Print a new master key line (version 1)")
     sub.add_parser("check-config", help="Validate configuration and exit")
     args = parser.parse_args(argv)
@@ -38,6 +48,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "serve":
             return _serve()
+        if args.command == "worker":
+            return _worker()
         if args.command == "gen-master-key":
             print(generate_key_line(1))
             return 0

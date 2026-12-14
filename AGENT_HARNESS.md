@@ -8,13 +8,13 @@ implements and what it defers.
 | Area | Implementation |
 |---|---|
 | States | `queued → executing ⇄ awaiting_approval → completed / failed / cancelled` (`simai.harness.state.RunStatus`). `preparing`, `planning`, `verifying`, `awaiting_event` and `paused` are not used yet. |
-| Execution | In the API process (`Harness.start`), one lock per run. Worker and leases arrive in Phase 4. |
+| Execution | Phase 4: `run.execute` jobs on the worker process (`Harness.enqueue` / `handle_job`), one PostgreSQL advisory lock per run, leased jobs (ADR-0014). |
 | Checkpoint | JSONB on `runs.checkpoint`: messages, pending tool results, iteration, sequence, repeat counters. |
 | Budgets | `SIMAI_RUN_MAX_ITERATIONS` (8), `SIMAI_RUN_MAX_COST_USD` (0.50), `SIMAI_DAILY_COST_LIMIT_USD` (2.00, UTC day), wall clock 600 s per segment. Checked before every model call; `max_tokens` capped to what the budget can pay; tools never run once the budget is spent. |
 | Tool calls | Persisted `proposed` first, validated (`extra=forbid`), policy-checked, `executing` committed before the handler runs, handler in a savepoint with a timeout. A non-idempotent timeout → `uncertain`. |
 | Approvals | `action_hash`-bound, single-use, 30 min TTL; reject/expire send an error result to the model; the run resumes. |
 | Loop safety | Repeat detector (3×), cancellation checked between steps and right after each model call, emergency stop (`SIMAI_EMERGENCY_STOP`). |
-| Recovery | On startup: `queued`/`executing` runs → `failed(interrupted)`; `executing` tool calls → `uncertain`. Nothing is replayed. |
+| Recovery | Phase 4: a run left `executing` by a dead worker is **resumed** from its checkpoint by the next worker; its `executing` tool calls become `uncertain` (never re-run), an unanswered tool turn is completed with the same idempotency keys, `run.recovered` is emitted. |
 | Not yet | Context Engine and snapshots (Phase 3), plan step, verifier, `verify_outcome()` probes, `run_steps`/`policy_decisions` tables, token budgets. |
 
 The original design follows.

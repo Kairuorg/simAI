@@ -46,8 +46,32 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
     delete, export (JSON/Markdown), "don't remember" rules and switches.
   - Migration 0003 (pg_trgm, memory and context tables); synthetic golden set and
     `pytest -m eval` measurements.
+- Phase 4 proactive (ADR-0014):
+  - PostgreSQL job queue (`simai.jobs`): transactional enqueue with dedupe keys,
+    `SKIP LOCKED` claims, leases with heartbeats, backoff, dead letters.
+  - `worker` service (`python -m simai worker`) running agent runs, jobs and a
+    leader-locked scheduler; runs now execute only on workers.
+  - Crash-safe runs: a run interrupted by a dead worker resumes from its checkpoint,
+    in-flight tool calls become `uncertain` and are never repeated; `run.recovered`.
+  - Cross-process SSE: run events stored in `run_events` with LISTEN/NOTIFY and
+    Last-Event-ID replay.
+  - Proactive engine: events with dedupe, rules (conditions, cooldown, daily limit,
+    autonomy, budget), schedules with an in-house cron parser (time zones, DST,
+    catch-up), `notify` and `agent_run` actions, rule firing history.
+  - Autonomy levels and quiet hours in the assistant settings.
+  - Goals (owner-only) with due-soon/overdue reminders and a read-only `goals_list` tool.
+  - In-app notifications with dedupe, grouping, quiet-hours deferral, a bell badge and
+    an approvals inbox.
+  - Calendar provider interface and read-only `calendar_list_events` tool (no adapter
+    yet; Phase 5).
+  - Pages: Automations, Goals, Notifications. Migration 0004.
+
+### Changed
+- ADR-0012's in-process run execution and in-memory SSE bus are replaced by the worker
+  and the PostgreSQL-backed bus (ADR-0014).
 
 ### Fixed
+- Expired memories are now hard-deleted by the maintenance job (Phase 3 gap).
 - Tool output data class (`data_class_out`) now raises the run's data class (Phase 2 gap).
 - Deleting a conversation now removes its content from the runs, tool calls and
   approvals that outlive it.

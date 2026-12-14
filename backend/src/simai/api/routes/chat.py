@@ -14,7 +14,6 @@ from simai.api.deps import DbDep, RuntimeDep, SessionDep, api_error
 from simai.chat import service as chat
 from simai.context import engine as context_engine
 from simai.harness.models import Run
-from simai.harness.state import RunStatus
 from simai.policy import approvals
 from simai.profile import service as profiles
 from simai.tools import executor as tool_calls
@@ -179,9 +178,8 @@ async def post_message(
         raise api_error(409, "conversation_busy", str(exc)) from exc
     except ValueError as exc:
         raise api_error(422, "invalid_input", str(exc)) from exc
-    await db.commit()
-    # Open the event channel before responding so the client never sees an empty stream.
-    await runtime.bus.publish(run.id, "run.status", {"status": RunStatus.QUEUED})
+    # Run, its job and its first events commit together (transactional outbox).
+    await runtime.harness.enqueue(db, run, "start")
     if built.items:
         await runtime.bus.publish(
             run.id,
@@ -192,8 +190,9 @@ async def post_message(
                     for i in built.items
                 ]
             },
+            db=db,
         )
-    runtime.harness.start(run.id)
+    await db.commit()
     return PostMessageOut(
         message=chat.message_out(message), run=RunRef(id=str(run.id), status=run.status)
     )
@@ -266,8 +265,8 @@ async def run_events(
 
     async def stream() -> AsyncIterator[str]:
         yield "retry: 3000\n\n"
-        if not bus.has(run_id):
-            # No live channel (finished long ago, or server restarted): report the stored state.
+        if not await bus.has(run_id):
+            # No live events (finished long ago and purged): report the stored state.
             yield _sse("run.status", snapshot)
             return
         async for event in bus.subscribe(run_id, position):

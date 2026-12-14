@@ -4,10 +4,13 @@ import asyncio
 import hashlib
 import math
 import re
+import uuid
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from simai.core.classification import DataClass, ToolCategory
+from simai.integrations.calendar import CalendarEvent
 from simai.llm.errors import ModelError, ProviderUnavailableError
 from simai.llm.types import (
     Block,
@@ -225,3 +228,38 @@ class FakeEmbedder:
             raise ProviderUnavailableError("embedding endpoint down")
         self.calls.append(list(texts))
         return [lexical_vector(t, self.dims) for t in texts], sum(len(t.split()) for t in texts)
+
+
+async def _hang(_: ToolContext, __: NoParams) -> dict[str, Any]:
+    await asyncio.sleep(30)
+    return {"done": True}
+
+
+TEST_TOOLS = (
+    *TEST_TOOLS,
+    Tool(
+        name="test_hang",
+        description="A write that hangs (test tool for crash recovery).",
+        params=NoParams,
+        handler=_hang,
+        category=ToolCategory.REVERSIBLE_WRITE,
+        timeout_seconds=60,
+    ),
+)
+
+
+# ----- integrations ------------------------------------------------------------------
+
+
+class FakeCalendar:
+    """Test-only calendar adapter with synthetic events (no real account involved)."""
+
+    def __init__(self, *events: CalendarEvent) -> None:
+        self.events = list(events)
+        self.calls: list[tuple[datetime, datetime]] = []
+
+    async def list_events(
+        self, owner_id: uuid.UUID, start: datetime, end: datetime, *, limit: int
+    ) -> list[CalendarEvent]:
+        self.calls.append((start, end))
+        return [e for e in self.events if start <= e.start < end][:limit]

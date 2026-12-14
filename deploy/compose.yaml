@@ -49,7 +49,7 @@ services:
   api:
     <<: *hardening
     image: simai-backend:dev
-    environment:
+    environment: &backend-env
       SIMAI_ENV: ${SIMAI_ENV:-dev}
       SIMAI_DATABASE_URL: postgresql+asyncpg://simai:${POSTGRES_PASSWORD}@postgres:5432/simai
       SIMAI_PUBLIC_URL: ${SIMAI_PUBLIC_URL:-http://localhost:8080}
@@ -67,6 +67,9 @@ services:
       # Memory embeddings via the OpenAI-compatible endpoint; empty = keyword search only.
       SIMAI_EMBEDDING_MODEL: ${SIMAI_EMBEDDING_MODEL-openai_compat:bge-m3}
       SIMAI_EMBEDDING_DIMS: ${SIMAI_EMBEDDING_DIMS:-1024}
+      # Background work (Phase 4): runs, events and the scheduler execute in "worker".
+      SIMAI_WORKER_CONCURRENCY: ${SIMAI_WORKER_CONCURRENCY:-4}
+      SIMAI_PROACTIVE_MAX_RUNS_PER_DAY: ${SIMAI_PROACTIVE_MAX_RUNS_PER_DAY:-20}
     volumes:
       - ${SIMAI_MASTER_KEY_PATH:-../data/secrets/master.key}:/run/simai/master.key:ro
     networks: [backend, frontend]
@@ -81,6 +84,24 @@ services:
       timeout: 5s
       retries: 6
       start_period: 10s
+
+  # Executes runs, processes events and runs the scheduler (ADR-0014). Same image and
+  # configuration as the api, no published ports. Several replicas are safe: jobs are
+  # leased with SKIP LOCKED and one replica at a time holds the scheduler lock.
+  worker:
+    <<: *hardening
+    image: simai-backend:dev
+    command: ["python", "-m", "simai", "worker"]
+    environment: *backend-env
+    volumes:
+      - ${SIMAI_MASTER_KEY_PATH:-../data/secrets/master.key}:/run/simai/master.key:ro
+    networks: [backend, frontend]   # frontend: outbound access to model providers
+    read_only: true
+    tmpfs: [/tmp]
+    stop_grace_period: 30s          # lets in-flight jobs finish or hand back
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   web:
     <<: *hardening

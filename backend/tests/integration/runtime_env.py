@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from simai.api.app import create_app
 from simai.auth import service as auth
 from simai.core.config import Settings
+from simai.integrations.calendar import CalendarProvider
 from simai.runtime import BUILTIN_TOOLS, Runtime
 from tests.fakes import EMBED_DIMS, TEST_TOOLS, FakeEmbedder, ScriptedProvider
 from tests.integration.conftest import ORIGIN
@@ -59,7 +60,10 @@ class Env:
         return conversation_id, resp.json()["run"]["id"]
 
     async def settle(self) -> None:
-        await self.runtime.harness.wait_idle()
+        """Wait until the job queue is idle (runs finished or waiting for approval)."""
+        background = getattr(self.app.state, "background", None)
+        if background is not None:
+            await background.worker.wait_idle()
 
     async def run(self, run_id: str) -> dict[str, Any]:
         resp = await self.client.get(f"/api/runs/{run_id}")
@@ -85,13 +89,17 @@ async def running(
     db: AsyncSession,
     *providers: ScriptedProvider,
     embedder: FakeEmbedder | None = None,
+    calendar: CalendarProvider | None = None,
+    from_settings: bool = False,
     **overrides: Any,
 ) -> AsyncIterator[Env]:
+    """``from_settings``: build real providers from the settings (e.g. the stub LLM)."""
     app = create_app(
         settings.model_copy(update={"embedding_dims": EMBED_DIMS, **overrides}),
-        providers={p.name: p for p in providers},
+        providers=None if from_settings else {p.name: p for p in providers},
         tools=BUILTIN_TOOLS + TEST_TOOLS,
         embedding_backend=embedder,
+        calendar=calendar,
     )
     async with app.router.lifespan_context(app):
         app.state.runtime.gateway.sleep = _no_sleep

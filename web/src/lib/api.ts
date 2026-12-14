@@ -232,8 +232,94 @@ export interface ContextItemRef {
   preview: string;
 }
 
+export type NotificationKind =
+  "automation" | "automation.result" | "automation.failed" | "approval.needed" | string;
+export type Priority = "low" | "normal" | "high";
+
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  priority: Priority;
+  count: number;
+  source: Record<string, string | null>;
+  link: string | null;
+  read: boolean;
+  created_at: string;
+  delivered_at: string;
+}
+
+export type NotifyAction = { kind: "notify"; title: string; body?: string; priority?: Priority };
+export type AgentRunAction = { kind: "agent_run"; prompt: string; title?: string | null };
+export type AutomationAction = NotifyAction | AgentRunAction;
+
+export interface Automation {
+  id: string;
+  name: string;
+  enabled: boolean;
+  event_type: string;
+  conditions: { path: string; op: string; value: unknown }[];
+  action: AutomationAction;
+  cooldown_seconds: number;
+  max_per_day: number;
+  goal_id: string | null;
+  last_fired_at: string | null;
+  schedule: {
+    id: string;
+    cron: string;
+    timezone: string;
+    enabled: boolean;
+    next_run_at: string | null;
+    last_fired_at: string | null;
+  } | null;
+  created_at: string;
+}
+
+export interface Firing {
+  id: string;
+  event_id: string;
+  decision: "fired" | "skipped";
+  reason: string;
+  run_id: string | null;
+  notification_id: string | null;
+  created_at: string;
+}
+
+export type GoalStatus = "active" | "done" | "archived";
+
+export interface Goal {
+  id: string;
+  title: string;
+  description: string;
+  status: GoalStatus;
+  due_at: string | null;
+  progress: number;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+}
+
+export type AutonomyLevel = "passive" | "informative" | "suggestive" | "controlled" | "advanced";
+export const AUTONOMY_LEVELS: readonly AutonomyLevel[] = [
+  "passive",
+  "informative",
+  "suggestive",
+  "controlled",
+  "advanced",
+];
+
+export interface ProactiveSettings {
+  autonomy_level: AutonomyLevel;
+  quiet_hours_start: string | null;
+  quiet_hours_end: string | null;
+}
+
 const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) });
 const mem = (id: string, rest = "") => `/api/memory/${encodeURIComponent(id)}${rest}`;
+const auto = (id: string, rest = "") => `/api/automations/${encodeURIComponent(id)}${rest}`;
+const goal = (id: string) => `/api/goals/${encodeURIComponent(id)}`;
+const note = (id: string, rest = "") => `/api/notifications/${encodeURIComponent(id)}${rest}`;
 
 export const api = {
   setupStatus: () => apiFetch<{ setup_required: boolean }>("/api/setup/status"),
@@ -316,4 +402,68 @@ export const api = {
     apiFetch<undefined>(`/api/memory/suppressions/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+  approvals: (status?: "pending") =>
+    apiFetch<Approval[]>(`/api/approvals${status ? `?status=${status}` : ""}`),
+  notifications: () =>
+    apiFetch<{ unread: number; items: AppNotification[] }>("/api/notifications?limit=100"),
+  unreadCount: () => apiFetch<{ unread: number }>("/api/notifications/unread-count"),
+  readNotification: (id: string) => apiFetch<undefined>(note(id, "/read"), { method: "POST" }),
+  readAllNotifications: () =>
+    apiFetch<{ marked: number }>("/api/notifications/read-all", { method: "POST" }),
+  deleteNotification: (id: string) => apiFetch<undefined>(note(id), { method: "DELETE" }),
+  automations: () => apiFetch<Automation[]>("/api/automations"),
+  createAutomation: (input: {
+    name: string;
+    action: AutomationAction;
+    cron?: string;
+    timezone?: string;
+    event_type?: string;
+    max_per_day?: number;
+    cooldown_seconds?: number;
+  }) => apiFetch<Automation>("/api/automations", { method: "POST", ...json(input) }),
+  updateAutomation: (
+    id: string,
+    input: Partial<{ name: string; enabled: boolean; cron: string; action: AutomationAction }>,
+  ) => apiFetch<Automation>(auto(id), { method: "PATCH", ...json(input) }),
+  deleteAutomation: (id: string) => apiFetch<undefined>(auto(id), { method: "DELETE" }),
+  runAutomation: (id: string) =>
+    apiFetch<{ event_id: string }>(auto(id, "/run"), { method: "POST" }),
+  firings: (id: string) => apiFetch<Firing[]>(auto(id, "/firings")),
+  goals: () => apiFetch<Goal[]>("/api/goals"),
+  createGoal: (input: {
+    title: string;
+    description: string;
+    due_at: string | null;
+    remind: boolean;
+  }) => apiFetch<Goal>("/api/goals", { method: "POST", ...json(input) }),
+  updateGoal: (
+    id: string,
+    input: Partial<{
+      title: string;
+      progress: number;
+      status: GoalStatus;
+      due_at: string;
+      clear_due: boolean;
+    }>,
+  ) => apiFetch<Goal>(goal(id), { method: "PATCH", ...json(input) }),
+  deleteGoal: (id: string) => apiFetch<undefined>(goal(id), { method: "DELETE" }),
+  proactiveSettings: () => apiFetch<ProactiveSettings>("/api/proactive/settings"),
+  saveProactiveSettings: (input: ProactiveSettings) =>
+    apiFetch<ProactiveSettings>("/api/proactive/settings", { method: "PUT", ...json(input) }),
 };
+
+/** Daily schedule as cron: minute hour * * (every day | Mon-Fri). */
+export function dailyCron(time: string, weekdaysOnly: boolean): string {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!match) throw new Error("invalid time");
+  return `${Number(match[2])} ${Number(match[1])} * * ${weekdaysOnly ? "1-5" : "*"}`;
+}
+
+/** The reverse of dailyCron, for display; null for any other expression. */
+export function parseDailyCron(cron: string): { time: string; weekdaysOnly: boolean } | null {
+  const match = /^(\d{1,2}) (\d{1,2}) \* \* (\*|1-5)$/.exec(cron.trim());
+  if (!match) return null;
+  const [, minute = "", hour = "", days = ""] = match;
+  const pad = (v: string) => v.padStart(2, "0");
+  return { time: `${pad(hour)}:${pad(minute)}`, weekdaysOnly: days === "1-5" };
+}

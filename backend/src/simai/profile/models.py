@@ -20,5 +20,10 @@ class AssistantProfile(Base):
     # None means "use the server default" (SIMAI_DEFAULT_CHAT_MODEL).
     chat_model: Mapped[str | None] = mapped_column(String(128))
     onboarding_completed_at: Mapped[datetime | None]
+    # How much the assistant may do on its own (ADR-0014). Narrows, never widens, policy.
+    autonomy_level: Mapped[str] = mapped_column(String(16), server_default="informative")
+    # Local "HH:MM" times; notifications in this window wait until it ends.
+    quiet_hours_start: Mapped[str | None] = mapped_column(String(5))
+    quiet_hours_end: Mapped[str | None] = mapped_column(String(5))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)

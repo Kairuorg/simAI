@@ -297,8 +297,8 @@ class ToolExecutor:
             )
         )
 
-    async def mark_interrupted(self, db: AsyncSession) -> int:
-        return await mark_interrupted(db)
+    async def mark_interrupted(self, db: AsyncSession, *, run_id: uuid.UUID | None = None) -> int:
+        return await mark_interrupted(db, run_id=run_id)
 
     async def _request_approval(
         self,
@@ -494,12 +494,16 @@ async def redact_for_runs(db: AsyncSession, owner_id: uuid.UUID, run_ids: list[u
         )
 
 
-async def mark_interrupted(db: AsyncSession) -> int:
-    """At startup: calls caught mid-execution become ``uncertain`` (never re-run)."""
+async def mark_interrupted(db: AsyncSession, *, run_id: uuid.UUID | None = None) -> int:
+    """After a crash: calls caught mid-execution become ``uncertain`` (never re-run).
+
+    Scoped to one run when ``run_id`` is given (other workers may be executing tools).
+    """
     now = utcnow()
+    scope = [ToolCall.run_id == run_id] if run_id is not None else []
     executing = await db.execute(
         update(ToolCall)
-        .where(ToolCall.status == Status.EXECUTING)
+        .where(ToolCall.status == Status.EXECUTING, *scope)
         .values(
             status=Status.UNCERTAIN,
             ended_at=now,
@@ -512,7 +516,7 @@ async def mark_interrupted(db: AsyncSession) -> int:
     )
     proposed = await db.execute(
         update(ToolCall)
-        .where(ToolCall.status == Status.PROPOSED)
+        .where(ToolCall.status == Status.PROPOSED, *scope)
         .values(
             status=Status.FAILED,
             ended_at=now,

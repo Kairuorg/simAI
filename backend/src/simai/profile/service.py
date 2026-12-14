@@ -1,7 +1,9 @@
 """Read and update the assistant profile."""
 
+import re
 import unicodedata
 import uuid
+from enum import StrEnum
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,3 +48,61 @@ async def save(
         profile.onboarding_completed_at = utcnow()
     await db.flush()
     return profile
+
+
+class Autonomy(StrEnum):
+    """What the assistant may start on its own (ADR-0014). Policy still applies on top."""
+
+    PASSIVE = "passive"  # nothing proactive
+    INFORMATIVE = "informative"  # notifications; automations with read-only tools
+    SUGGESTIVE = "suggestive"  # + reversible writes (drafts, notes, memory proposals)
+    CONTROLLED = "controlled"  # + sensitive reads and external communication (approval)
+    ADVANCED = "advanced"  # every tool the policy offers
+
+
+DEFAULT_AUTONOMY = Autonomy.INFORMATIVE
+_HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def normalize_quiet_hours(start: str | None, end: str | None) -> tuple[str | None, str | None]:
+    if start is None and end is None:
+        return None, None
+    if start is None or end is None or not _HHMM.match(start) or not _HHMM.match(end):
+        raise InvalidProfileError("Quiet hours need a start and an end as HH:MM")
+    if start == end:
+        raise InvalidProfileError("Quiet hours start and end must differ")
+    return start, end
+
+
+async def save_proactive(
+    db: AsyncSession,
+    owner_id: uuid.UUID,
+    *,
+    autonomy_level: str,
+    quiet_hours_start: str | None,
+    quiet_hours_end: str | None,
+) -> AssistantProfile:
+    try:
+        level = Autonomy(autonomy_level)
+    except ValueError as exc:
+        raise InvalidProfileError("Unknown autonomy level") from exc
+    start, end = normalize_quiet_hours(quiet_hours_start, quiet_hours_end)
+    profile = await get(db, owner_id)
+    if profile is None:
+        profile = AssistantProfile(owner_id=owner_id, assistant_name=DEFAULT_NAME)
+        db.add(profile)
+    profile.autonomy_level = level
+    profile.quiet_hours_start = start
+    profile.quiet_hours_end = end
+    await db.flush()
+    return profile
+
+
+async def autonomy(db: AsyncSession, owner_id: uuid.UUID) -> Autonomy:
+    profile = await get(db, owner_id)
+    if profile is None or not profile.autonomy_level:
+        return DEFAULT_AUTONOMY
+    try:
+        return Autonomy(profile.autonomy_level)
+    except ValueError:
+        return Autonomy.PASSIVE  # unknown value: fail closed

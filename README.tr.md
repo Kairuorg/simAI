@@ -37,10 +37,16 @@ Apple Silicon macOS ve Docker Desktop üzerinde test edildi:
   embedding), geçmişiyle düzenleme, silme (vektörler dahil), JSON/Markdown dışa aktarma,
   "bunu hatırlama" kuralları, çelişki incelemesi; onaylı hafızalar sohbette her modelin
   veri sınıfı sınırı içinde kullanılır
+- Otomasyonlar: asistanı çalıştıran (ya da yalnızca hatırlatan) günlük veya hafta içi
+  zamanlanmış görevler; otonomi seviyeleri, bekleme süreleri, günlük sınırlar ve bütçe;
+  sonuçlar sessiz saatlere uyarak uygulama içi bildirim olarak gelir
+- Son tarihli ve hatırlatmalı hedefler
+- Çökmeye dayanıklı arka plan çalışmaları: ayrı bir worker süreci; çöken bir çalışma
+  araç çağrılarını tekrarlamadan kaldığı yerden devam eder
 - Her model ve araç çağrısı için yalnızca eklemeli, hash zincirli ve doğrulanabilir denetim kaydı
 - Docker Compose geliştirme ortamı, CI yapılandırması ve güvenlik kontrolleri
 
-Henüz proaktif davranış yok. Bkz. [ROADMAP.md](ROADMAP.md).
+Henüz harici entegrasyon yok (sıradaki Google Takvim). Bkz. [ROADMAP.md](ROADMAP.md).
 
 ## Hızlı başlangıç (yalnızca yerel geliştirme)
 
@@ -53,8 +59,7 @@ Ardından http://localhost:8080 adresini aç ve `api` loglarında yazan kurulum 
 
 ## Planlanan yetenekler (geliştirilmedi)
 
-- Çökmeye dayanıklı arka plan çalışmaları (iş kuyruğu ve worker)
-- Proaktif motor: zamanlanmış görevler, harici olaylar, hedefler, sessiz saatler
+- Harici olay kaynakları (webhook, e-posta, RSS) ve Web Push bildirimleri
 - Google Takvim ve Gmail için salt-okunur entegrasyon (MVP), MCP daha sonra
 - Docker Compose ile kurulum: geliştirme için macOS, üretim için Linux VPS
 

@@ -17,6 +17,12 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+  worker:
+    environment:
+      SIMAI_OPENAI_COMPAT_BASE_URL: ${SIMAI_OPENAI_COMPAT_BASE_URL:-http://host.docker.internal:11434/v1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
   web:
     ports:
       - "127.0.0.1:${SIMAI_WEB_PORT:-8080}:8080"
