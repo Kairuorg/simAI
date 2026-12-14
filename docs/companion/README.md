@@ -12,7 +12,7 @@ They never run a second agent.
 
 | # | Deliverable | Where |
 |---|---|---|
-| 1 | Character design concepts (3, original) | [concepts/index.html](concepts/index.html) — open in a browser |
+| 1 | Character design concepts (4, original) + app icon preview | [concepts/index.html](concepts/index.html) — open in a browser |
 | 2 | Desktop Companion architecture | [desktop.md](desktop.md) |
 | 3 | Mobile Companion architecture | [mobile.md](mobile.md) |
 | 4 | Cross-platform feature matrix | §1 below |
@@ -85,7 +85,9 @@ before C7.
 
 ## 4. Decisions for the owner
 
-1. Character concept: A (Orbit), B (Pebble) or C (Lumen), or a mix.
+1. Character concept: **D (Sim, recommended)**, a stylised girl character in the
+   app's name. Hair style, hair colour and skin tone are selectable, and a bow carries
+   the status colour. The other options are A (Orbit), B (Pebble) and C (Lumen).
 2. Desktop technology: Tauri 2 after a one-week spike, with Electron as the fallback.
 3. Mobile technology: React Native + Expo development builds.
 4. Animation: SVG plus a shared state table (Rive optional later).

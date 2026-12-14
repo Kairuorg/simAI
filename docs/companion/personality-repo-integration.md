@@ -85,7 +85,8 @@ outbound, authenticated connections only.
 
 ## 4. Character assets and licences
 
-- The three concepts are original work made for SimAI (plain SVG, no third-party
+- The four concepts are original work made for SimAI. Concept D is a stylised character,
+  not a portrait of any real person (plain SVG, no third-party
   shapes, fonts or emoji). The chosen skin becomes `packages/character-assets` with its
   source files.
 - Asset licence is part of the open-source licence decision (core Phase 8, owner): a

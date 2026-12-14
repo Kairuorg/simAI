@@ -184,13 +184,36 @@
   @keyframes dance { 0%, 100% { transform: none; } 20% { transform: translateY(-9px) rotate(-10deg); } 40% { transform: none; }
                      60% { transform: translateY(-9px) rotate(10deg); } 80% { transform: none; } }
 
+  /* ---------- concept D: Sim ---------- */
+  .card.featured { border: 2px solid var(--accent); }
+  .char.c4 { --ink: #1f1a17; }
+  .c4 .skin { fill: var(--skin); stroke: rgba(0,0,0,.08); stroke-width: 1.5; }
+  .c4 .hair-back *, .c4 .bangs { fill: var(--hair); }
+  .c4 .h-buns, .c4 .h-tails, .c4 .h-bob { display: none; }
+  .c4[data-hair="buns"] .h-buns, .c4[data-hair="tails"] .h-tails, .c4[data-hair="bob"] .h-bob { display: inline; }
+  .c4 .eye.glint { fill: #fff; }
+  .c4 .brow { stroke: color-mix(in srgb, var(--hair) 75%, #000); stroke-width: 2.2; }
+  .c4 .cheek { opacity: .3; }
+  .c4 .bow { transform-box: fill-box; transform-origin: center; }
+  .char.c4[data-motion="hop"] .bow, .char.c4[data-motion="dance"] .bow { animation: bowwiggle .6s ease-in-out 2; }
+  @keyframes bowwiggle { 0%, 100% { transform: none; } 30% { transform: rotate(-14deg); } 70% { transform: rotate(14deg); } }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; font-size: 12px; color: var(--muted); }
+  .opts select { font-size: 12px; padding: 3px 6px; }
+  .icons { display: flex; gap: 20px; align-items: end; justify-content: center; margin: 12px 0 4px; }
+  .icon { display: grid; place-items: center; border-radius: 22%; overflow: hidden;
+          background: linear-gradient(150deg, #fbefd9 0%, #f0c97f 55%, var(--accent) 100%);
+          box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 18px rgba(0,0,0,.08); }
+  .icon svg { width: 96%; height: auto; }
+  .icon .ring, .icon .dotg, .icon .ripple, .icon .fx { display: none !important; }
+  .icon *, .icon { animation: none !important; transition: none !important; }
+
   .reduce .char *, .reduce .char { animation: none !important; transition: none !important; }
   @media (prefers-reduced-motion: reduce) { .char *, .char { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body class="fun">
 <header>
-  <h1>SimAI Companion — üç karakter konsepti</h1>
+  <h1>SimAI Companion — karakter konseptleri</h1>
   <p class="lead">Taslak; karar senin. Üç tasarım da aynı durum makinesini okur: her sistem durumu
     yalnızca birkaç ifade parametresine (göz, halka/gösterge, renk, hareket) dönüşür. Böylece
     seçtiğin konsept sadece bir "kaplama" olur; web, masaüstü ve mobil aynı durumu aynı şekilde
@@ -208,6 +231,44 @@
 </header>
 <main>
   <div class="grid">
+    <section class="card featured">
+      <h2>D · Sim</h2><span class="tag">Uygulamanın adına uyumlu kız karakter · önerilen</span>
+      <div class="stage">
+        <svg class="char c4" data-hair="buns" style="--hair:#5a3825;--skin:#f8dcc4" viewBox="0 0 120 128" width="170" height="181" role="img" aria-label="Sim karakteri">
+          <circle class="ripple tone" cx="60" cy="64" r="46" /><circle class="ripple r2 tone" cx="60" cy="64" r="46" />
+          <g class="bodyg">
+            <g class="hair-back">
+              <g class="h-buns"><circle cx="37" cy="39" r="10" /><circle cx="83" cy="39" r="10" /></g>
+              <g class="h-tails"><ellipse cx="31" cy="79" rx="6" ry="12" /><ellipse cx="89" cy="79" rx="6" ry="12" /></g>
+              <path class="h-bob" d="M26 70 C24 40 40 28 60 28 C80 28 96 40 94 70 L94 86 Q94 93 87 93 L33 93 Q26 93 26 86 Z" />
+            </g>
+            <circle class="skin" cx="60" cy="66" r="30" />
+            <path class="bangs" d="M30 64 C29 41 43 31 60 31 C77 31 91 41 90 64 C87 55 82 50 75 49 C71 55 63 57 57 52 C51 57 43 56 40 51 C35 54 32 58 30 64 Z" />
+            <g class="eyes">
+              <ellipse class="eye" cx="49" cy="68" rx="4.6" ry="6" /><ellipse class="eye" cx="71" cy="68" rx="4.6" ry="6" />
+              <circle class="eye glint" cx="50.7" cy="65.6" r="1.6" /><circle class="eye glint" cx="72.7" cy="65.6" r="1.6" />
+              <path class="lid" d="M44 69 q5 4 10 0 M66 69 q5 4 10 0" />
+              <path class="happy" d="M44 70 q5 -7 10 0 M66 70 q5 -7 10 0" />
+              <path class="flat" d="M44 69 h10 M66 69 h10" />
+            </g>
+            <g class="bow tonefill"><path d="M71 34 l-9 -6 v12 z M71 34 l9 -6 v12 z" /><circle cx="71" cy="34" r="2.8" /></g>
+          </g>
+          <circle class="ring tone" cx="60" cy="64" r="46" stroke-width="2.5" />
+          <g class="dotg"><circle class="dot tonefill" cx="60" cy="18" r="5.5" /></g>
+        </svg>
+      </div>
+      <div class="opts">
+        <label>Saç <select id="hair"><option value="buns">İki topuz</option><option value="tails">İki kuyruk</option><option value="bob">Kısa küt</option></select></label>
+        <label>Saç rengi <select id="haircolor"><option value="#2b2422">Siyah</option><option value="#5a3825" selected>Kahverengi</option><option value="#8a4b2a">Kestane</option><option value="#d9a75a">Sarı</option><option value="#b5532c">Kızıl</option></select></label>
+        <label>Ten <select id="skin"><option value="#f8dcc4">Açık</option><option value="#e8b98f">Buğday</option><option value="#b9825a">Esmer</option><option value="#7a4e33">Koyu</option></select></label>
+      </div>
+      <div class="bubble" data-bubble></div>
+      <p>Uygulamanın adıyla uyumlu, kız çocuğu kişiliğinde stilize bir karakter (gerçek
+        bir kişinin portresi değil). Logo halkası ve görev noktası korunuyor; saçtaki fiyonk
+        durum rengini taşıyor: turuncu = onay bekliyor, kırmızı = hata, yeşil = tamam.
+        Saç modeli, saç rengi ve ten rengi seçilebilir.</p>
+    </section>
+
     <section class="card">
       <h2>A · Yörünge</h2><span class="tag">Mevcut logonun (halka + nokta) devamı</span>
       <div class="stage">
@@ -289,7 +350,10 @@
     </section>
   </div>
 
-  <h2 style="margin-top:28px;font-size:17px">Boyutlar (A konsepti)</h2>
+  <h2 style="margin-top:28px;font-size:17px">Uygulama ikonu (D)</h2>
+  <div class="icons" id="icons"></div>
+
+  <h2 style="margin-top:28px;font-size:17px">Boyutlar (D konsepti)</h2>
   <div class="sizes" id="sizes"></div>
 
   <table aria-label="Durum eşlemesi">
@@ -341,14 +405,17 @@
   const FXSVG = `<g class="fx-dots"><circle cx="84" cy="40" r="2"/><circle cx="91" cy="34" r="2.6"/><circle cx="99" cy="27" r="3.2"/></g>
     <g class="fx-z"><text x="84" y="42">z</text><text class="big" x="92" y="32">Z</text></g>
     <text class="fx-bang tonefill" x="88" y="42">!</text><text class="fx-q tonefill" x="86" y="42">?</text>`;
-  const FACE_T = { c1: "", c2: "", c3: "translate(60 66) scale(.85) translate(-60 -62)" };
-  const FX_T = { c1: "translate(14 -10)", c2: "translate(14 32)", c3: "translate(14 -10)" };
+  const FACE_T = { c4: "translate(0 5)", c1: "", c2: "", c3: "translate(60 66) scale(.85) translate(-60 -62)" };
+  const FX_T = { c4: "translate(14 -10)", c1: "translate(14 -10)", c2: "translate(14 32)", c3: "translate(14 -10)" };
   const TONE = { accent: "vurgu", approval: "turuncu (dikkat)", ok: "yeşil", error: "kırmızı", off: "gri" };
 
   const chars = [...document.querySelectorAll("svg.char")];
   for (const c of chars) {
     const k = [...c.classList].find((x) => /^c\d$/.test(x));
-    c.querySelector(".bodyg").insertAdjacentHTML("beforeend", `<g class="fun" transform="${FACE_T[k]}">${FACE}</g>`);
+    const face = k === "c4"
+      ? FACE.replace('d="M43 52 q6 -3.5 12 0"', 'd="M45 51 q4 -2.5 8 0"').replace('d="M65 52 q6 -3.5 12 0"', 'd="M67 51 q4 -2.5 8 0"')
+      : FACE;
+    c.querySelector(".bodyg").insertAdjacentHTML("beforeend", `<g class="fun" transform="${FACE_T[k]}">${face}</g>`);
     c.insertAdjacentHTML("beforeend", `<g class="fx" transform="${FX_T[k]}">${FXSVG}</g>`);
   }
   const bubbles = [...document.querySelectorAll("[data-bubble]")];
@@ -382,7 +449,17 @@
     }
     map.append(tr);
   }
-  // sizes: clone concept A
+  // app icon tiles: static idle pose of concept D
+  const icons = document.getElementById("icons");
+  for (const px of [180, 64, 32]) {
+    const tile = document.createElement("div"); tile.className = "icon";
+    tile.style.width = tile.style.height = px + "px";
+    const clone = chars[0].cloneNode(true);
+    Object.assign(clone.dataset, { eyes: "open", mouth: "smile", brows: "neutral", cheeks: "on", fx: "none", motion: "still", tone: "accent" });
+    clone.setAttribute("viewBox", "22 20 76 82"); clone.removeAttribute("width"); clone.removeAttribute("height");
+    tile.append(clone); icons.append(tile);
+  }
+  // sizes: clone concept D
   const sizes = document.getElementById("sizes");
   for (const px of [32, 64, 120]) {
     const clone = chars[0].cloneNode(true); clone.setAttribute("width", px); clone.setAttribute("height", Math.round(px * 128 / 120));
@@ -397,6 +474,10 @@
   document.getElementById("mood").addEventListener("change", (e) => {
     document.body.classList.toggle("fun", e.target.value === "fun"); setState(current);
   });
+  const allD = () => document.querySelectorAll("svg.c4");
+  document.getElementById("hair").addEventListener("change", (e) => allD().forEach((c) => (c.dataset.hair = e.target.value)));
+  document.getElementById("haircolor").addEventListener("change", (e) => allD().forEach((c) => c.style.setProperty("--hair", e.target.value)));
+  document.getElementById("skin").addEventListener("change", (e) => allD().forEach((c) => c.style.setProperty("--skin", e.target.value)));
   document.getElementById("theme").addEventListener("change", (e) => {
     document.documentElement.dataset.theme = e.target.value;
   });
