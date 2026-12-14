@@ -44,14 +44,18 @@ audit log records `mail.read` with that status.
 
 ## Quote follow-up (workflow `quote_followup`)
 
-Create it in **Automations → Quote follow-up (Gmail)**. It runs on weekdays by default.
+Everything happens on the **Follow-ups** page: set it up (keywords, label, days to wait,
+check time), **Check now**, review, edit and send. It runs on weekdays by default; the
+rule also appears under Automations.
 
 1. **find**: sent mail whose subject contains a keyword (default `teklif`, `fiyat
    teklifi`, `quote`, `proposal`) **or** carries the label (default `Teklif`), within 30
    days. A quote is unanswered when nobody wrote in its thread afterwards (neither the
    customer nor you), and at least `wait_days` business days (default 3, your time zone)
    have passed. One quote per thread; a quote is proposed once.
-2. **review**: a notification lists the quotes. You choose which to follow up. Until
+2. **review**: a notification links to the Follow-ups page, which lists each quote with
+   its recipient, sent date, business days without a reply and Gmail's snippet (the
+   snippet is shown to you only, never sent to the model). You choose which to follow up. Until
    then no body is read and nothing is sent to a model. Unanswered reviews expire after
    48 hours and the quotes become eligible again. If you reject the review, those quotes
    are not proposed again. `require_review=false` skips this step; the default is on.
@@ -59,9 +63,13 @@ Create it in **Automations → Quote follow-up (Gmail)**. It runs on weekdays by
    with any number, link or e-mail address (other than the recipient's) that is not in
    your quote, or one that is too long. A refused draft is replaced by a fixed tr/en
    template that only repeats the subject and the sent date.
-4. **save**: drafts appear on the **Follow-ups** page with **Copy**, **Open in Gmail**,
-   **I sent it** and **Dismiss**. When the customer later answers, the next run marks the
-   draft *Answered*.
+4. **save**: drafts appear on the same page without a reload. You can edit the subject
+   and text (saved when the field loses focus). **Send in Gmail** opens Gmail's compose
+   window with the recipient, subject and text filled in (`view=cm`, the connected
+   account chosen with `authuser`); you press Send there, then confirm "Yes, sent". This
+   needs no send permission, but the mail starts a new conversation instead of replying
+   in the quote's thread. **Copy**, **Open thread** and **Dismiss** are there too. When
+   the customer later answers, the next run marks the draft *Answered*.
 
 Retention: closed items (done, dismissed, answered) are deleted after 30 days, open
 drafts after 60 days. The audit log keeps counts and statuses only, never subjects or

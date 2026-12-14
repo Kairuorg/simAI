@@ -90,6 +90,9 @@ export function WorkflowRunPage({ id }: { id: string }) {
   const { data: run } = useSuspenseQuery({
     queryKey: ["workflow-run", id],
     queryFn: () => api.workflowRun(id),
+    // Follow a running workflow without a manual reload.
+    refetchInterval: (q) =>
+      q.state.data && ["running", "awaiting_model"].includes(q.state.data.status) ? 2000 : false,
   });
   const fmt = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const name = WORKFLOW_LABEL[run.workflow];
@@ -113,7 +116,7 @@ export function WorkflowRunPage({ id }: { id: string }) {
                 {t("workflows.approvedCount", { count: String(run.approval.selected.length) })}
               </p>
             ) : null}
-            {run.workflow === "quote_followup" && run.status === "completed" ? (
+            {run.workflow === "quote_followup" ? (
               <Link to="/followups" className="text-sm text-accent underline">
                 {t("workflows.openFollowups")}
               </Link>

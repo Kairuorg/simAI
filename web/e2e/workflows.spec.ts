@@ -73,46 +73,50 @@ test.describe.serial("Google workflows: connect, brief, follow up, disconnect", 
     await expect(card).toContainText("✓ Gmail");
     await expect(card.getByRole("button", { name: "Gmail iznini ekle" })).toBeHidden();
 
-    await page.goto("/automations");
-    await page.getByLabel("Ad").fill("Teklif takibi");
-    await page.getByLabel("Saat").fill("09:00");
-    await page.getByLabel("Ne yapılsın?").selectOption("followup");
+    // Everything happens on one page: set up, check, review, edit, send in Gmail.
+    await page.getByRole("link", { name: "Teklif takibi" }).click();
+    await expect(page.getByRole("heading", { name: "Teklif takibini kur" })).toBeVisible();
     await expect(page.getByLabel("Konu anahtar kelimeleri")).toHaveValue(/teklif/);
-    await page.getByRole("button", { name: "Oluştur" }).click();
-    const row = page.getByRole("listitem", { name: "Teklif takibi" });
-    await expect(row).toContainText("Teklif takibi (Gmail)");
-    await row.getByRole("button", { name: "Şimdi çalıştır" }).click();
+    await page.getByRole("button", { name: "Teklif takibini başlat" }).click();
+    await page.getByRole("button", { name: "Şimdi kontrol et" }).click();
 
     // Only the unanswered quote waits for review; nothing reached the model yet.
-    await expect(async () => {
-      await page.goto("/");
-      await expect(page.getByTestId("waiting-workflows")).toBeVisible({ timeout: 1_000 });
-    }).toPass({ timeout: 30_000 });
-    await page
-      .getByTestId("waiting-workflows")
-      .getByRole("link", { name: "Teklif takibi" })
-      .click();
     const review = page.getByRole("group", { name: "Öğeler" });
+    await expect(review).toBeVisible({ timeout: 30_000 });
     await expect(review.getByRole("checkbox")).toHaveCount(1);
-    await expect(review).toContainText("Web sitesi teklif — musteri@example.com");
-    await page.getByRole("button", { name: "Onayla (1)" }).click();
-    await expect(async () => {
-      await page.reload();
-      await expect(page.getByTestId("workflow-status")).toHaveText("Tamamlandı", {
-        timeout: 1_000,
-      });
-    }).toPass({ timeout: 30_000 });
+    await expect(review).toContainText("Web sitesi teklif");
+    await expect(review).toContainText("musteri@example.com");
+    await expect(review).toContainText("iş günüdür yanıt yok");
+    await page.getByRole("button", { name: "Seçilenler için taslak hazırla (1)" }).click();
 
-    await page.getByRole("link", { name: "Taslakları gör" }).click();
+    // The draft appears without a reload.
     const item = page.getByRole("listitem", { name: "Web sitesi teklif" });
-    await expect(item.getByTestId("followup-status")).toHaveText("Taslak hazır");
-    await expect(item.getByTestId("followup-draft")).toContainText("12.500 TL");
+    await expect(item.getByTestId("followup-status")).toHaveText("Taslak hazır", {
+      timeout: 30_000,
+    });
+    const draft = item.getByTestId("followup-draft");
+    await expect(draft).toHaveValue(/12\.500 TL/);
     await expect(item).toContainText("Asistan yazdı; göndermeden önce oku.");
-    await expect(item.getByRole("link", { name: "Gmail'de aç" })).toHaveAttribute(
-      "href",
-      "https://mail.google.com/mail/u/0/#all/e2e-q1",
-    );
-    await item.getByRole("button", { name: "Gönderdim" }).click();
+    await expect(page.getByTestId("followup-progress")).toContainText("1 yanıtsız teklif");
+
+    // The owner edits the draft; it is saved when the field loses focus.
+    await draft.fill("Merhaba,\n\n12.500 TL tutarındaki teklifimizle ilgili sorunuz var mı?");
+    await item.getByLabel("Taslak konusu").click();
+    await expect(item).toContainText("kaydedildi");
+    await page.reload();
+    await expect(item.getByTestId("followup-draft")).toHaveValue(/sorunuz var mı\?/);
+
+    // "Send in Gmail" opens Gmail's compose window filled in (blocked here: no network).
+    const send = item.getByRole("link", { name: "Gmail'de gönder" });
+    const href = (await send.getAttribute("href")) ?? "";
+    expect(href).toContain("https://mail.google.com/mail/?authuser=owner%40example.com&view=cm");
+    expect(href).toContain("to=musteri%40example.com");
+    expect(decodeURIComponent(href)).toContain("sorunuz var mı?");
+    await page.context().route("https://mail.google.com/**", (route) => route.abort());
+    const popup = page.waitForEvent("popup");
+    await send.click();
+    await (await popup).close();
+    await item.getByRole("button", { name: "Evet, gönderdim" }).click();
     await expect(page.getByText("Bekleyen takip taslağı yok.")).toBeVisible();
     await page.getByLabel("Kapananları da göster").check();
     await expect(item.getByTestId("followup-status")).toHaveText("Tamamlandı");

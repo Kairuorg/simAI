@@ -36,7 +36,7 @@ is subject to its terms. SimAI will:
 | Events and rule firings (trigger data, e.g. goal titles) | 30 days after processing |
 | Daily briefings: calendar/goal snapshot and the briefing run's transcript | 30 days (the notification follows the notification rules) |
 | Quote follow-ups (quote subject, recipient, draft text) | closed: 30 days; open drafts: 60 days |
-| Quote follow-up runs (the found quotes and, after approval, the selected quote texts) and the drafting run's transcript | 30 days |
+| Quote follow-up runs (the found quotes with Gmail's snippet and, after approval, the selected quote texts) and the drafting run's transcript | 30 days |
 | Google OAuth tokens (encrypted in the vault) | until you disconnect (then also revoked at Google) |
 | Pending OAuth authorizations | 10 minutes |
 | Audit log | 180 days |

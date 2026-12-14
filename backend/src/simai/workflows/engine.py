@@ -465,16 +465,20 @@ class WorkflowEngine:
 
     @staticmethod
     async def latest(
-        db: AsyncSession, owner_id: uuid.UUID, workflow: str, *, status: str = Status.COMPLETED
+        db: AsyncSession,
+        owner_id: uuid.UUID,
+        workflow: str,
+        *,
+        status: str | None = Status.COMPLETED,
     ) -> WorkflowRun | None:
+        """The newest run of a workflow (with ``status``; any status when None)."""
+        conditions = [WorkflowRun.owner_id == owner_id, WorkflowRun.workflow == workflow]
+        if status is not None:
+            conditions.append(WorkflowRun.status == status)
         return (
             await db.execute(
                 select(WorkflowRun)
-                .where(
-                    WorkflowRun.owner_id == owner_id,
-                    WorkflowRun.workflow == workflow,
-                    WorkflowRun.status == status,
-                )
+                .where(*conditions)
                 .order_by(WorkflowRun.created_at.desc())
                 .limit(1)
             )

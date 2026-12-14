@@ -312,6 +312,17 @@ export interface Followup {
 
 export type WorkflowName = "daily_briefing" | "quote_followup";
 
+/** One item offered for review; quote follow-up adds the quote's details. */
+export interface ApprovalItem {
+  ref: string;
+  label: string;
+  subject?: string;
+  recipient?: string;
+  sent_at?: string;
+  days?: string;
+  snippet?: string;
+}
+
 export interface WorkflowRunView {
   id: string;
   workflow: WorkflowName | string;
@@ -326,9 +337,10 @@ export interface WorkflowRunView {
   created_at: string;
   finished_at: string | null;
   expires_at: string | null;
+  summary?: { source: string | null; found: number | null; drafts: number | null };
   approval: {
     step: string;
-    items: { ref: string; label: string }[];
+    items: ApprovalItem[];
     approved: boolean | null;
     selected: string[];
   } | null;
@@ -551,18 +563,52 @@ export const api = {
     }),
   followups: (includeClosed = false) =>
     apiFetch<Followup[]>(`/api/followups${includeClosed ? "?include_closed=true" : ""}`),
-  updateFollowup: (id: string, status: "done" | "dismissed") =>
+  updateFollowup: (
+    id: string,
+    patch: Partial<{ status: "done" | "dismissed"; draft_subject: string; draft_body: string }>,
+  ) =>
     apiFetch<Followup>(`/api/followups/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      ...json({ status }),
+      ...json(patch),
     }),
+  latestWorkflow: (workflow: WorkflowName) =>
+    apiFetch<{ run: WorkflowRunView | null }>(
+      `/api/workflow-runs/latest?workflow=${encodeURIComponent(workflow)}`,
+    ),
 };
 
+const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,255}$/;
+
+/** ``authuser`` picks the connected Google account when several are signed in. */
+function gmailBase(account?: string | null): string {
+  return account && EMAIL_RE.test(account)
+    ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(account)}`
+    : "https://mail.google.com/mail/u/0/?";
+}
+
 /** Opens the quote's thread in Gmail; ids are checked so nothing else can be linked. */
-export function gmailThreadUrl(threadId: string): string | null {
-  return /^[A-Za-z0-9_-]{1,64}$/.test(threadId)
-    ? `https://mail.google.com/mail/u/0/#all/${threadId}`
-    : null;
+export function gmailThreadUrl(threadId: string, account?: string | null): string | null {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(threadId)) return null;
+  return `${gmailBase(account).replace(/[?&]$/, "")}#all/${threadId}`;
+}
+
+/** Gmail's compose window with recipient, subject and body filled in. The owner sends it;
+ * SimAI needs no send permission for this. */
+export function gmailComposeUrl(
+  draft: { to: string; subject: string; body: string },
+  account?: string | null,
+): string | null {
+  if (!EMAIL_RE.test(draft.to)) return null;
+  const base = gmailBase(account);
+  const sep = base.endsWith("?") ? "" : "&";
+  const q = [
+    "view=cm",
+    "fs=1",
+    `to=${encodeURIComponent(draft.to)}`,
+    `su=${encodeURIComponent(draft.subject)}`,
+    `body=${encodeURIComponent(draft.body)}`,
+  ].join("&");
+  return `${base}${sep}${q}`;
 }
 
 /** Only an https Google consent page (or a local fake in dev/E2E) may be opened. */

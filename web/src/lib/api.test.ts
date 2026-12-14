@@ -6,6 +6,7 @@ import {
   dailyCron,
   parseDailyCron,
   isSafeConsentUrl,
+  gmailComposeUrl,
   gmailThreadUrl,
   parseKeywords,
 } from "./api";
@@ -84,6 +85,28 @@ describe("quote follow-up helpers", () => {
     expect(gmailThreadUrl("x/../../evil")).toBeNull();
     expect(gmailThreadUrl("javascript:alert(1)")).toBeNull();
     expect(gmailThreadUrl("")).toBeNull();
+    expect(gmailThreadUrl("abc", "owner@example.com")).toBe(
+      "https://mail.google.com/mail/?authuser=owner%40example.com#all/abc",
+    );
+  });
+
+  it("builds a Gmail compose link for a valid recipient only", () => {
+    const url = gmailComposeUrl(
+      { to: "musteri@example.com", subject: "Re: Teklif & fiyat", body: "Merhaba,\nSatır 2" },
+      "owner@example.com",
+    );
+    expect(url).toBe(
+      "https://mail.google.com/mail/?authuser=owner%40example.com&view=cm&fs=1" +
+        "&to=musteri%40example.com&su=Re%3A%20Teklif%20%26%20fiyat&body=Merhaba%2C%0ASat%C4%B1r%202",
+    );
+    expect(gmailComposeUrl({ to: "a@b.c", subject: "s", body: "b" })).toMatch(
+      /^https:\/\/mail\.google\.com\/mail\/u\/0\/\?view=cm&/,
+    );
+    expect(
+      gmailComposeUrl({ to: "x@y.z&bcc=evil@example.com", subject: "s", body: "b" }),
+    ).toBeNull();
+    expect(gmailComposeUrl({ to: "not-an-address", subject: "s", body: "b" })).toBeNull();
+    expect(gmailComposeUrl({ to: "<a@b.c>", subject: "s", body: "b" })).toBeNull();
   });
 
   it("splits, trims and de-duplicates keywords", () => {

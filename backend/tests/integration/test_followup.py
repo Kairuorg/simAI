@@ -144,14 +144,58 @@ DRAFTS = {
 }
 
 
+async def _review_shows_details(env: Env, db: AsyncSession, record_id: object) -> None:
+    # The review shows the owner what each quote is (snippet stays out of the model).
+    view = (await env.client.get(f"/api/workflow-runs/{record_id}")).json()
+    first = view["approval"]["items"][0]
+    assert (first["subject"], first["recipient"]) == ("Web sitesi teklif", "ayse@example.com")
+    assert int(first["days"]) >= 3  # business days: depends on today's weekday
+    assert first["snippet"].startswith("Merhaba")
+    (review_note,) = (
+        await db.execute(select(Notification).where(Notification.kind == "workflow.approval"))
+    ).scalars()
+    assert review_note.link == "/followups"
+
+
+async def _latest_summary_has_counts(env: Env) -> None:
+    latest = (
+        await env.client.get("/api/workflow-runs/latest", params={"workflow": "quote_followup"})
+    ).json()["run"]
+    assert (latest["status"], latest["summary"]) == (
+        "completed",
+        {"source": "ok", "found": 2, "drafts": 2},
+    )
+
+
 async def _owner_closes_one(env: Env) -> None:
     listed = (await env.client.get("/api/followups")).json()
     assert {f["subject"] for f in listed} == {"Web sitesi teklif", "Bakım sözleşmesi"}
     first = next(f for f in listed if f["subject"] == "Web sitesi teklif")
+    # The owner edits the draft before sending it; the audit log gets no text.
+    edited = "Merhaba Ayşe Hanım,\n\nTeklifimizle ilgili bir sorunuz var mı?\n\nSevgiler"
+    resp = await env.client.patch(
+        f"/api/followups/{first['id']}",
+        json={"draft_subject": " Teklif hakkında ", "draft_body": edited},
+        headers=env.csrf,
+    )
+    assert resp.status_code == 200, resp.text
+    assert (resp.json()["draft_subject"], resp.json()["draft_body"], resp.json()["status"]) == (
+        "Teklif hakkında",
+        edited,
+        "drafted",
+    )
+    too_long = await env.client.patch(
+        f"/api/followups/{first['id']}", json={"draft_body": "x" * 4001}, headers=env.csrf
+    )
+    assert too_long.status_code == 422
     resp = await env.client.patch(
         f"/api/followups/{first['id']}", json={"status": "done"}, headers=env.csrf
     )
     assert resp.status_code == 200 and resp.json()["status"] == "done"
+    closed = await env.client.patch(
+        f"/api/followups/{first['id']}", json={"draft_body": "geç kaldı"}, headers=env.csrf
+    )
+    assert closed.status_code == 409
     resp = await env.client.patch(
         f"/api/followups/{first['id']}", json={"status": "dismissed"}, headers=env.csrf
     )
@@ -245,6 +289,7 @@ async def test_unanswered_quotes_are_reviewed_then_drafted_never_sent(
         ]
         # Before the owner decides: no mail body read, nothing sent to a model.
         assert _bodies_read(fake) == [] and provider.requests == []
+        await _review_shows_details(env, db, record_id)
         rows = await _rows(db)
         assert {k: r.status for k, r in rows.items()} == {
             "q1": "pending_review",
@@ -262,6 +307,7 @@ async def test_unanswered_quotes_are_reviewed_then_drafted_never_sent(
         record = await _record(db)
         assert record.status == "completed"
         assert record.result["model"] == 1 and record.result["template"] == 1
+        await _latest_summary_has_counts(env)
         assert record.data["steps"]["draft"]["output"]["rejected"] == {"Q2": "unknown_url"}
         assert sorted(_bodies_read(fake)) == [
             "/gmail/v1/users/me/messages/q1",

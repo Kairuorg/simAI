@@ -69,6 +69,8 @@ MAX_ITEMS = 10
 MAX_OPEN_CHECKS = 20
 DRAFT_MAX_TOKENS = 2_048
 SUBJECT_MAX = 200
+SNIPPET_MAX = 200
+OWNER_BODY_MAX = 4_000  # the owner may lengthen a draft when editing it
 BODY_MAX = 1_500
 CLOSED_RETENTION = timedelta(days=30)
 OPEN_RETENTION = timedelta(days=60)
@@ -376,6 +378,8 @@ async def _find(
                 "sent_at": quote.sent_at.isoformat(),
                 "sent_date": quote.sent_at.astimezone(zone).strftime("%d.%m.%Y"),
                 "days": waited,
+                # Shown to the owner at review only; never sent to the model.
+                "snippet": (quote.snippet or "")[:SNIPPET_MAX],
             }
         )
     replied: list[str] = []
@@ -465,10 +469,16 @@ def _review(env: StepEnv) -> ApprovalRequest | None:
                 "label": t["item"].format(
                     subject=i["subject"], recipient=i["recipient"], days=i["days"]
                 ),
+                "subject": i["subject"],
+                "recipient": i["recipient"],
+                "sent_at": i["sent_at"],
+                "days": str(i["days"]),
+                "snippet": i.get("snippet", ""),
             }
             for i in items
         ],
-        link=f"/workflows/{env.record_id}",
+        # The follow-ups page shows the review, the progress and the drafts together.
+        link="/followups",
     )
 
 
@@ -653,10 +663,17 @@ async def list_followups(
     )
 
 
-async def set_status(
-    db: AsyncSession, owner_id: uuid.UUID, followup_id: uuid.UUID, status: str
+async def update_followup(
+    db: AsyncSession,
+    owner_id: uuid.UUID,
+    followup_id: uuid.UUID,
+    *,
+    status: str | None = None,
+    draft_subject: str | None = None,
+    draft_body: str | None = None,
 ) -> QuoteFollowup:
-    if status not in OWNER_SETTABLE:
+    """The owner closes a follow-up (done/dismissed) or edits its draft text."""
+    if status is not None and status not in OWNER_SETTABLE:
         raise FollowupError("invalid_status")
     row = (
         await db.execute(
@@ -669,7 +686,13 @@ async def set_status(
         raise LookupError(str(followup_id))
     if row.status not in OPEN:
         raise FollowupError("not_open")
-    row.status = status
+    edited = draft_subject is not None or draft_body is not None
+    if draft_subject is not None:
+        row.draft_subject = draft_subject.strip()[:SUBJECT_MAX]
+    if draft_body is not None:
+        row.draft_body = draft_body.strip()[:OWNER_BODY_MAX]
+    if status is not None:
+        row.status = status
     row.updated_at = utcnow()
     await audit.record(
         db,
@@ -677,7 +700,7 @@ async def set_status(
         actor="user",
         owner_id=owner_id,
         target=f"followup:{row.id}",
-        details={"status": status},
+        details={"status": status or row.status, "edited": edited},  # never the text
     )
     await db.flush()
     return row

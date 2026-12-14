@@ -69,13 +69,19 @@ export function TodayPage() {
                   const name = WORKFLOW_LABEL[run.workflow];
                   return (
                     <li key={run.id}>
-                      <Link
-                        to="/workflows/$id"
-                        params={{ id: run.id }}
-                        className="text-accent underline"
-                      >
-                        {name ? t(name) : run.workflow}
-                      </Link>{" "}
+                      {run.workflow === "quote_followup" ? (
+                        <Link to="/followups" className="text-accent underline">
+                          {name ? t(name) : run.workflow}
+                        </Link>
+                      ) : (
+                        <Link
+                          to="/workflows/$id"
+                          params={{ id: run.id }}
+                          className="text-accent underline"
+                        >
+                          {name ? t(name) : run.workflow}
+                        </Link>
+                      )}{" "}
                       ·{" "}
                       {t("today.waitingItems", {
                         count: String(run.approval?.items.length ?? 0),
