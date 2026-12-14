@@ -40,3 +40,35 @@ class Notification(Base):
         UniqueConstraint("owner_id", "dedupe_key", name="uq_notifications_owner_id_dedupe_key"),
         Index("ix_notifications_owner_id_deliver_after", "owner_id", "deliver_after"),
     )
+
+
+class PushKey(Base):
+    """The owner's VAPID key pair. The private key lives only in the vault."""
+
+    __tablename__ = "push_keys"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    secret_id: Mapped[uuid.UUID]
+    public_key: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class PushSubscription(Base):
+    """A browser (or installed PWA) that receives Web Push for its owner."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # Push service URL from PushManager.subscribe(); only allow-listed hosts are stored.
+    endpoint: Mapped[str] = mapped_column(String(1024), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(128))
+    auth: Mapped[str] = mapped_column(String(32))
+    label: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_success_at: Mapped[datetime | None]
+    failures: Mapped[int] = mapped_column(default=0)

@@ -441,4 +441,23 @@ export const en: Messages = {
   "followups.setupTitle": "Set up quote follow-up",
   "followups.setupHint":
     'Choose which sent mail counts as a quote and how long to wait for a reply. It is then checked every weekday; use "Check now" to look right away.',
+  "push.title": "Notifications on this device",
+  "push.intro":
+    "When on, SimAI sends notifications to this browser. A notification holds only a title and a link; the details open in the app. Notifications wait during quiet hours.",
+  "push.turnOn": "Turn on notifications",
+  "push.turnOff": "Turn off",
+  "push.test": "Send a test notification",
+  "push.testSent": "Test notification sent.",
+  "push.testFailed": "The test notification could not be sent. Try turning it off and on again.",
+  "push.unsupported":
+    "This browser does not support notifications. On iPhone and iPad, add SimAI to the Home Screen first and open it from there.",
+  "push.denied":
+    "Notifications are blocked. Allow them in the browser's site settings and reload the page.",
+  "push.rejected": "This browser's push service was not accepted.",
+  "push.failed": "Notifications could not be turned on. Check the connection and try again.",
+  "push.unavailable": "The server has no encryption key configured for notifications.",
+  "push.devices": "Devices receiving notifications",
+  "push.lastSent": "last sent {when}",
+  "push.neverSent": "nothing sent yet",
+  "push.removeDevice": "Remove {name}",
 };

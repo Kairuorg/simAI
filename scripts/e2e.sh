@@ -38,11 +38,21 @@ export SIMAI_GOOGLE_GMAIL_URL="${google_host}/gmail/v1"
 (cd backend && exec uv run --quiet python tests/support/google_stub.py "${google_port}") &
 google_pid=$!
 
+# Web Push: a local fake push service (backend/tests/support/push_stub.py) that checks
+# the VAPID signature and decrypts each message. SimAI posts to it from the containers.
+push_port="${SIMAI_E2E_PUSH_PORT:-18436}"
+export SIMAI_WEBPUSH_ENDPOINT_HOSTS="host.docker.internal"
+export SIMAI_WEBPUSH_ALLOW_HTTP=true
+export SIMAI_E2E_PUSH_URL="http://localhost:${push_port}"
+(cd backend && exec uv run --quiet python tests/support/push_stub.py "${push_port}" "http://host.docker.internal:${push_port}") &
+push_pid=$!
+
 dc() { docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml "$@"; }
 cleanup() {
-  kill "${stub_pid}" "${google_pid}" >/dev/null 2>&1 || true
+  kill "${stub_pid}" "${google_pid}" "${push_pid}" >/dev/null 2>&1 || true
   pkill -f "tests/support/llm_stub.py ${stub_port}" >/dev/null 2>&1 || true
   pkill -f "tests/support/google_stub.py ${google_port}" >/dev/null 2>&1 || true
+  pkill -f "tests/support/push_stub.py ${push_port}" >/dev/null 2>&1 || true
   dc down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "${workdir}"
 }

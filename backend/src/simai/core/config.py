@@ -102,6 +102,19 @@ class Settings(BaseSettings):
     google_userinfo_url: str = "https://openidconnect.googleapis.com/v1/userinfo"
     google_calendar_url: str = "https://www.googleapis.com/calendar/v3"
     google_gmail_url: str = "https://gmail.googleapis.com/gmail/v1"
+
+    # --- Web Push (Phase 6.3) ---
+    # Push services a browser subscription may point to. "*.x" matches subdomains of x.
+    # Anything else is refused, so SimAI never posts to an arbitrary URL (SSRF).
+    webpush_endpoint_hosts: str = (
+        "fcm.googleapis.com,updates.push.services.mozilla.com,*.push.services.mozilla.com,"
+        "*.push.apple.com,*.notify.windows.com"
+    )
+    # Plain-http push endpoints: tests and E2E only; refused in prod.
+    webpush_allow_http: bool = False
+    # VAPID "sub" claim (a mailto: or https: contact URL). Default: the public origin.
+    webpush_subject: str | None = None
+    webpush_ttl_seconds: int = Field(default=24 * 3600, ge=60, le=4 * 7 * 24 * 3600)
     # How often a connected account's grant is verified by a refresh.
     integration_health_hours: float = Field(default=6.0, gt=0)
 
@@ -129,12 +142,22 @@ class Settings(BaseSettings):
             )
             if any(not url.startswith("https://") for url in google):
                 raise ValueError("Google endpoints must use https in prod")
+            if self.webpush_allow_http:
+                raise ValueError("SIMAI_WEBPUSH_ALLOW_HTTP is not allowed in prod")
         return self
 
     @property
     def public_origin(self) -> str:
         parts = urlsplit(self.public_url)
         return f"{parts.scheme}://{parts.netloc}"
+
+    @property
+    def webpush_hosts(self) -> list[str]:
+        return [h.strip().lower() for h in self.webpush_endpoint_hosts.split(",") if h.strip()]
+
+    @property
+    def webpush_contact(self) -> str:
+        return self.webpush_subject or self.public_origin
 
     @property
     def cookie_secure(self) -> bool:

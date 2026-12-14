@@ -18,11 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from simai.auth import service as auth
 from simai.core.clock import utcnow
 from simai.core.ids import uuid7
-from simai.notify.models import Notification
+from simai.jobs import queue as jobs
+from simai.notify.models import Notification, PushSubscription
 from simai.profile import service as profiles
 
 MAX_TITLE = 200
 MAX_BODY = 4000
+PUSH_JOB = "push.deliver"
 READ_RETENTION = timedelta(days=30)
 UNREAD_RETENTION = timedelta(days=90)
 
@@ -150,7 +152,24 @@ async def create(
             )
         ).scalar_one()
         return Delivery(found, created=False)
+    if priority != Priority.LOW and await _has_push(db, owner_id):
+        # Same transaction as the notification; runs when quiet hours end.
+        await jobs.enqueue(
+            db,
+            PUSH_JOB,
+            {"notification_id": str(inserted)},
+            owner_id=owner_id,
+            dedupe_key=f"push:{inserted}",
+            run_after=after,
+        )
     return Delivery(await db.get_one(Notification, inserted), created=True)
+
+
+async def _has_push(db: AsyncSession, owner_id: uuid.UUID) -> bool:
+    found = await db.execute(
+        select(PushSubscription.id).where(PushSubscription.owner_id == owner_id).limit(1)
+    )
+    return found.first() is not None
 
 
 def _delivered(owner_id: uuid.UUID, now: datetime) -> list[Any]:

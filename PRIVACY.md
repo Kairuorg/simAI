@@ -37,6 +37,7 @@ is subject to its terms. SimAI will:
 | Daily briefings: calendar/goal snapshot and the briefing run's transcript | 30 days (the notification follows the notification rules) |
 | Quote follow-ups (quote subject, recipient, draft text) | closed: 30 days; open drafts: 60 days |
 | Quote follow-up runs (the found quotes with Gmail's snippet and, after approval, the selected quote texts) and the drafting run's transcript | 30 days |
+| Web Push subscriptions (push service URL, browser keys, device label) | until you remove the device, or the browser unsubscribes |
 | Google OAuth tokens (encrypted in the vault) | until you disconnect (then also revoked at Google) |
 | Pending OAuth authorizations | 10 minutes |
 | Audit log | 180 days |
@@ -81,6 +82,14 @@ model nothing leaves your machine. The `mail_search` chat tool sends what it fin
 (headers and snippets) to the chat model. Drafts stay in SimAI until you send them
 yourself. The audit log stores counts and statuses only. Setup and limits:
 [docs/integrations/gmail.md](docs/integrations/gmail.md).
+
+## Web Push
+
+Off until you turn it on per browser. A push carries only the notification id, its title
+and an in-app link, encrypted for that browser; bodies are never sent. The browser's
+push service (Google, Mozilla, Apple or Microsoft, depending on the browser) learns that
+a message of a certain size was sent at a certain time. Titles may appear on the lock
+screen. Details: [docs/integrations/web-push.md](docs/integrations/web-push.md).
 
 ## Export
 

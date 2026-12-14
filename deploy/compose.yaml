@@ -81,6 +81,11 @@ services:
       SIMAI_GOOGLE_USERINFO_URL: ${SIMAI_GOOGLE_USERINFO_URL:-https://openidconnect.googleapis.com/v1/userinfo}
       SIMAI_GOOGLE_CALENDAR_URL: ${SIMAI_GOOGLE_CALENDAR_URL:-https://www.googleapis.com/calendar/v3}
       SIMAI_GOOGLE_GMAIL_URL: ${SIMAI_GOOGLE_GMAIL_URL:-https://gmail.googleapis.com/gmail/v1}
+      # Web Push (docs/integrations/web-push.md). The host list and plain-http switch
+      # exist for the E2E fake push service; prod refuses http endpoints.
+      SIMAI_WEBPUSH_ENDPOINT_HOSTS: ${SIMAI_WEBPUSH_ENDPOINT_HOSTS:-fcm.googleapis.com,updates.push.services.mozilla.com,*.push.services.mozilla.com,*.push.apple.com,*.notify.windows.com}
+      SIMAI_WEBPUSH_ALLOW_HTTP: ${SIMAI_WEBPUSH_ALLOW_HTTP:-false}
+      SIMAI_WEBPUSH_SUBJECT: ${SIMAI_WEBPUSH_SUBJECT:-}
     volumes:
       - ${SIMAI_MASTER_KEY_PATH:-../data/secrets/master.key}:/run/simai/master.key:ro
     networks: [backend, frontend]

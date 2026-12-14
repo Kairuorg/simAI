@@ -442,6 +442,25 @@ export const tr = {
   "followups.setupTitle": "Teklif takibini kur",
   "followups.setupHint":
     'Hangi gönderilmiş maillerin teklif sayılacağını ve ne kadar yanıt bekleneceğini seç. Sonra her hafta içi otomatik kontrol edilir; istersen "Şimdi kontrol et" ile hemen bakabilirsin.',
+  "push.title": "Bu cihazda bildirim",
+  "push.intro":
+    "Açarsan SimAI bu tarayıcıya bildirim gönderir. Bildirimde yalnızca başlık ve bağlantı olur; ayrıntı uygulamada açılır. Sessiz saatlerde bildirimler bekletilir.",
+  "push.turnOn": "Bildirimleri aç",
+  "push.turnOff": "Kapat",
+  "push.test": "Test bildirimi gönder",
+  "push.testSent": "Test bildirimi gönderildi.",
+  "push.testFailed": "Test bildirimi gönderilemedi. Cihazı kapatıp yeniden açmayı dene.",
+  "push.unsupported":
+    "Bu tarayıcı bildirimleri desteklemiyor. iPhone ve iPad'de önce SimAI'yi Ana Ekrana ekle, sonra oradan aç.",
+  "push.denied":
+    "Bildirim izni engellenmiş. Tarayıcının site ayarlarından bildirimlere izin ver ve sayfayı yenile.",
+  "push.rejected": "Bu tarayıcının bildirim servisi kabul edilmedi.",
+  "push.failed": "Bildirimler açılamadı. Bağlantıyı kontrol edip tekrar dene.",
+  "push.unavailable": "Sunucuda bildirim için gereken şifreleme anahtarı ayarlı değil.",
+  "push.devices": "Bildirim alan cihazlar",
+  "push.lastSent": "son bildirim {when}",
+  "push.neverSent": "henüz bildirim gitmedi",
+  "push.removeDevice": "{name} cihazını kaldır",
 } as const;
 
 export type MessageKey = keyof typeof tr;

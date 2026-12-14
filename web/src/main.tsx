@@ -3,11 +3,13 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nProvider } from "@/i18n/i18n";
+import { registerServiceWorker } from "@/lib/push";
 import { applyTheme, loadThemePref } from "@/lib/theme";
 import { buildRouter } from "@/router";
 import "./styles.css";
 
 applyTheme(loadThemePref());
+registerServiceWorker();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 } },

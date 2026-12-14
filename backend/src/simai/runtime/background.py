@@ -57,6 +57,8 @@ class Background:
             workflow_engine.START_JOB: runtime.workflows.handle_start,
             workflow_engine.STEP_JOB: runtime.workflows.handle_step,
         }
+        if runtime.push is not None:
+            handlers[notify.PUSH_JOB] = runtime.push.handle_job
         handlers.update(extra_handlers or {})
         self.worker = Worker(
             sessionmaker,

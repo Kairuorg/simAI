@@ -151,6 +151,22 @@ The real-account check (owner-approved Google test account, local model, throwaw
 Compose project) is manual and described in `docs/phase-5-report.md`; automated tests
 never call Google.
 
+## Web Push tests (Phase 6.3)
+
+- `tests/unit/test_webpush.py`: the RFC 8291 Appendix A vector (exact bytes), random round
+  trips with a fresh salt, bad keys, oversized payloads, VAPID signature check (a forged
+  key fails), host allow-list matching.
+- `tests/integration/test_push.py` with `tests/support/push_stub.py` (a fake push service
+  that verifies VAPID and decrypts every message): key created once and kept in the
+  vault; no master key → 503; endpoint allow-list (http, other hosts, metadata IP,
+  suffix tricks, credentials) and CSRF; test push; notification push carries id/title/link
+  only (never the body); low priority and group updates; quiet hours delay and a read
+  notification is not pushed; 410 and repeated failures remove the device; unsubscribe.
+- `web/src/lib/push.test.ts`: VAPID key decoding, device labels.
+- `web/e2e/push.spec.ts`: turn on, list, test push (decrypted by the fake), turn off.
+  `PushManager` is replaced by an init script because headless Chromium cannot reach a
+  real push service; delivery to a real browser is checked manually.
+
 ## Security checks
 
 ```bash

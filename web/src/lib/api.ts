@@ -415,6 +415,21 @@ const note = (id: string, rest = "") => `/api/notifications/${encodeURIComponent
 const integ = (id: string, rest = "") => `/api/integrations/${encodeURIComponent(id)}${rest}`;
 const wfRun = (id: string, rest = "") => `/api/workflow-runs/${encodeURIComponent(id)}${rest}`;
 
+export interface PushDevice {
+  id: string;
+  label: string;
+  service: string | null;
+  created_at: string;
+  last_success_at: string | null;
+  failures: number;
+}
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  label: string;
+}
+
 export const api = {
   setupStatus: () => apiFetch<{ setup_required: boolean }>("/api/setup/status"),
   setup: (input: {
@@ -505,6 +520,27 @@ export const api = {
   readAllNotifications: () =>
     apiFetch<{ marked: number }>("/api/notifications/read-all", { method: "POST" }),
   deleteNotification: (id: string) => apiFetch<undefined>(note(id), { method: "DELETE" }),
+  pushKey: () => apiFetch<{ public_key: string }>("/api/push/key"),
+  pushDevices: () => apiFetch<{ subscriptions: PushDevice[] }>("/api/push/subscriptions"),
+  pushSubscribe: (input: PushSubscriptionInput) =>
+    apiFetch<PushDevice>("/api/push/subscriptions", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  pushRemove: (endpoint: string) =>
+    apiFetch<undefined>("/api/push/subscriptions/remove", {
+      method: "POST",
+      body: JSON.stringify({ endpoint }),
+    }),
+  pushRemoveDevice: (id: string) =>
+    apiFetch<undefined>(`/api/push/subscriptions/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  pushTest: (endpoint?: string) =>
+    apiFetch<{ sent: number; failed: number; removed: number }>("/api/push/test", {
+      method: "POST",
+      body: JSON.stringify(endpoint ? { endpoint } : {}),
+    }),
   automations: () => apiFetch<Automation[]>("/api/automations"),
   createAutomation: (input: {
     name: string;

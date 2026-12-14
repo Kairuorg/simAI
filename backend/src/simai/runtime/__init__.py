@@ -33,6 +33,7 @@ from simai.memory.service import Memory
 from simai.memory.tools import memory_tools
 from simai.notes.tools import NOTE_TOOLS
 from simai.notify import service as notify
+from simai.notify.push import PushConfig, WebPush
 from simai.policy.engine import PolicyEngine
 from simai.proactive.engine import RUN_KIND as PROACTIVE_RUN
 from simai.proactive.engine import Proactive
@@ -119,6 +120,7 @@ class Runtime:
     providers: dict[str, ChatProvider] = field(default_factory=dict[str, ChatProvider])
     calendar: CalendarProvider | None = None
     mail: MailProvider | None = None
+    push: WebPush | None = None
 
     def route_for(self, chat_model: str | None) -> list[str]:
         return [chat_model or self.settings.default_chat_model, *self.settings.fallback_model_ids]
@@ -137,6 +139,9 @@ class Runtime:
         """Close provider HTTP clients."""
         with contextlib.suppress(Exception):
             await self.integrations.aclose()
+        if self.push is not None:
+            with contextlib.suppress(Exception):
+                await self.push.aclose()
         for provider in self.providers.values():
             close = getattr(provider, "aclose", None)
             if close is not None:
@@ -217,6 +222,7 @@ def build_runtime(
         providers=providers,
         calendar=calendar,
         mail=mail,
+        push=build_push(settings, sessionmaker, keyring, http_transport),
     )
 
     def run_settings(chat_model: str | None) -> RunSettings:
@@ -271,6 +277,22 @@ async def notify_reauth(db: AsyncSession, integration: Integration) -> None:
         link="/integrations",
         group_key=f"integration:{integration.id}:reauth",
     )
+
+
+def build_push(
+    settings: Settings,
+    sessionmaker: async_sessionmaker[AsyncSession],
+    keyring: Keyring | None,
+    transport: httpx2.AsyncBaseTransport | None = None,
+) -> WebPush:
+    config = PushConfig(
+        hosts=tuple(settings.webpush_hosts),
+        allow_http=settings.webpush_allow_http,
+        subject=settings.webpush_contact,
+        ttl_seconds=settings.webpush_ttl_seconds,
+    )
+    vault = VaultService(keyring) if keyring is not None else None
+    return WebPush.create(sessionmaker, vault, config, transport)
 
 
 def build_integrations(

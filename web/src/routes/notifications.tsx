@@ -1,10 +1,12 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/field";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/tr";
-import { api, type AppNotification } from "@/lib/api";
+import { ApiError, api, type AppNotification } from "@/lib/api";
+import { disablePush, enablePush, PushPermissionError, pushState } from "@/lib/push";
 import { cn } from "@/lib/cn";
 import { ApprovalCard } from "@/routes/chat";
 
@@ -63,6 +65,117 @@ function NotificationItem({ n }: { n: AppNotification }) {
   );
 }
 
+const PUSH_HINT: Record<string, MessageKey> = {
+  unsupported: "push.unsupported",
+  denied: "push.denied",
+};
+
+function PushCard() {
+  const { t, locale } = useI18n();
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState<string | null>(null);
+  const state = useQuery({ queryKey: ["push", "state"], queryFn: pushState });
+  const devices = useQuery({ queryKey: ["push", "devices"], queryFn: api.pushDevices });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["push"] });
+  const fail = (err: unknown) => {
+    if (err instanceof PushPermissionError) setMessage(t("push.denied"));
+    else if (err instanceof ApiError && err.code === "invalid_subscription")
+      setMessage(t("push.rejected"));
+    else setMessage(t("push.failed"));
+  };
+  const toggle = useMutation({
+    mutationFn: async (on: boolean) => {
+      setMessage(null);
+      if (on) await enablePush();
+      else await disablePush();
+    },
+    onError: fail,
+    onSettled: refresh,
+  });
+  const test = useMutation({
+    mutationFn: () => api.pushTest(state.data?.endpoint ?? undefined),
+    onSuccess: (r) => setMessage(r.sent > 0 ? t("push.testSent") : t("push.testFailed")),
+    onError: fail,
+    onSettled: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.pushRemoveDevice(id),
+    onSettled: refresh,
+  });
+  if (devices.error instanceof ApiError && devices.error.status === 503) {
+    return (
+      <Card>
+        <h2 className="font-semibold">{t("push.title")}</h2>
+        <p className="text-sm text-muted">{t("push.unavailable")}</p>
+      </Card>
+    );
+  }
+  const current = state.data?.state;
+  const on = current === "on";
+  const hint = current ? PUSH_HINT[current] : undefined;
+  const fmt = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
+  const list = devices.data?.subscriptions ?? [];
+  return (
+    <Card>
+      <section aria-labelledby="push-title" className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 id="push-title" className="font-semibold">
+              {t("push.title")}
+            </h2>
+            <p className="text-sm text-muted">{t("push.intro")}</p>
+          </div>
+          <div className="flex gap-2">
+            {on ? (
+              <Button variant="outline" onClick={() => test.mutate()} disabled={test.isPending}>
+                {t("push.test")}
+              </Button>
+            ) : null}
+            <Button
+              variant={on ? "ghost" : "primary"}
+              onClick={() => toggle.mutate(!on)}
+              disabled={toggle.isPending || current === undefined || hint !== undefined}
+            >
+              {on ? t("push.turnOff") : t("push.turnOn")}
+            </Button>
+          </div>
+        </div>
+        {hint ? <p className="text-sm text-muted">{t(hint)}</p> : null}
+        {message ? (
+          <p role="status" className="text-sm">
+            {message}
+          </p>
+        ) : null}
+        {list.length > 0 ? (
+          <ul className="divide-y divide-border text-sm" aria-label={t("push.devices")}>
+            {list.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>
+                  <span className="font-medium">{d.label}</span>
+                  <span className="text-muted">
+                    {" · "}
+                    {d.last_success_at
+                      ? t("push.lastSent", { when: fmt.format(new Date(d.last_success_at)) })
+                      : t("push.neverSent")}
+                  </span>
+                </span>
+                <Button
+                  variant="ghost"
+                  className="h-8 px-3"
+                  onClick={() => remove.mutate(d.id)}
+                  aria-label={t("push.removeDevice", { name: d.label })}
+                >
+                  {t("notifications.delete")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+    </Card>
+  );
+}
+
 export function NotificationsPage() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -98,6 +211,7 @@ export function NotificationsPage() {
             {t("notifications.readAll")}
           </Button>
         </div>
+        <PushCard />
         {pending.length > 0 ? (
           <section aria-labelledby="pending-approvals" className="space-y-3">
             <h2

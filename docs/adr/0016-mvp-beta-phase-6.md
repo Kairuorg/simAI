@@ -89,6 +89,25 @@ tries to close the block and open a `<system>` tag.
   "already followed up". Auto-replies count as answers (known limit).
 - Retention: closed 30 days, open 60 days. Audit details are counts and statuses.
 
+### Web Push (6.3)
+- Own implementation of RFC 8291 (aes128gcm) and RFC 8292 (VAPID ES256) on
+  `cryptography` (`notify/webpush.py`), checked against the RFC 8291 Appendix A vector.
+  pywebpush was not added (it pulls requests, http-ece and py-vapid).
+- One VAPID key pair per owner, created on first use; the private key is in the vault.
+- `push_subscriptions`: endpoint (unique), p256dh, auth, label, failures. Endpoints
+  must be https and on an allow-list of push services (`SIMAI_WEBPUSH_ENDPOINT_HOSTS`):
+  SimAI never posts to an arbitrary URL. Keys are validated (P-256 point, 16-byte auth).
+- `notify.create` enqueues a `push.deliver` job in the same transaction for new
+  normal/high notifications when the owner has a subscription, with `run_after` set to
+  the end of quiet hours (no `pushed_at` column needed). The job skips notifications
+  that were read or deleted meanwhile; it never pushes early (`RetryLater`).
+- Payload: `{id, title, link}` only; links must be same-origin paths. 404/410 removes a
+  subscription; 10 consecutive failures remove it. No retries per message (a repeated
+  push would duplicate; the browser tag dedupes by id anyway).
+- Web: a hand-written `public/sw.js` (push + notificationclick, same-origin links, no
+  caching, no fetch handler); a per-device switch, test button and device list on the
+  Notifications page.
+
 ### Model gateway: small answers
 Requests that asked for fewer than `MIN_OUTPUT_TOKENS` (1,024) output tokens were always
 skipped as "over budget" on paid models. The minimum is now the smaller of the two.
