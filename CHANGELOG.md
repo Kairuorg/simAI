@@ -95,6 +95,12 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
     `core/netguard.py` (global addresses only, IP pinning with SNI, checked redirects,
     limits), `simai.feed.item` events (untrusted), title alerts, `feeds_recent` tool,
     Feeds page. Migration 0009. New dependency: `defusedxml` (PSF-2.0).
+  - 6.5 Remote MCP over Streamable HTTP (`simai.mcp`): own client for revision
+    2026-07-28 with a 2025-11-25 fallback, SSRF guard without redirects, bearer token in
+    the vault, per-tool owner approval with a chosen category, JSON Schema subset
+    validation, rug-pull detection (daily and on demand) with notification, dynamic
+    tools in the registry, policy rule "remote tool in a tainted run needs approval",
+    MCP page. Migration 0010.
 
 ### Changed
 - ADR-0012's in-process run execution and in-memory SSE bus are replaced by the worker

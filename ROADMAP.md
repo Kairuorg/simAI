@@ -1,6 +1,6 @@
 # Roadmap
 
-Current phase: **Phase 6 — MVP-β (in progress: 6.1–6.4 done; 6.5 open)**.
+Current phase: **Phase 6 — MVP-β (6.1–6.5 implemented; phase report pending)**.
 Companion track: **Companion Phase 0 — design approved 2026-12-15**; C1 starts after core Phase 6; see
 [docs/companion/](docs/companion/README.md).
 Phase 0 (architecture & planning) was approved on 2026-12-14.

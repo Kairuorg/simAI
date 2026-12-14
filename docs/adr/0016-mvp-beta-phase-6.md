@@ -109,7 +109,7 @@ tries to close the block and open a `<system>` tag.
   Notifications page.
 
 ### RSS and the outbound SSRF guard (6.4)
-- `core/netguard.py` is the only way to reach an owner-chosen URL (RSS now, MCP in 6.5):
+- `core/netguard.py` is the only way to reach an owner-chosen URL (RSS and MCP):
   resolve once, require every address to be global (IPv4 inside IPv6 unwrapped), pin the
   connection to that address (httpx2 `sni_hostname` keeps TLS verification on the name;
   checked against a real site: a wrong SNI fails verification), re-check every redirect
@@ -126,6 +126,46 @@ tries to close the block and open a `<system>` tag.
   folds Turkish letters (`core/text.py`, moved from memory): "FİYAT" did not match
   "fiyat" with `casefold()`.
 - Chat tool `feeds_recent`: read-only, untrusted output.
+
+### Remote MCP (6.5)
+- New module `mcp` (same layer as `feeds`): `mcp_servers` / `mcp_tools` tables
+  (migration 0010), an own minimal client for Streamable HTTP (`tools/list`,
+  `tools/call`). No SDK dependency: the official SDK pulls in a web server stack and
+  supports features SimAI deliberately refuses.
+- Protocol: revision 2026-07-28 first (stateless; `_meta` protocol version, client info
+  and empty client capabilities; `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`
+  headers; JSON or SSE answers; `resultType`). Fallback to 2025-11-25 (`initialize`,
+  `Mcp-Session-Id`, one re-initialise on 404) when the server answers like an older
+  server, following the spec's backward-compatibility rule. The era is cached per
+  server. `input_required` with input requests fails, because SimAI declares no
+  sampling, elicitation or roots.
+- Transport: the SSRF guard with 1 MB / 30 s limits and **no redirects**. A bearer token
+  lives in the vault (`mcp.bearer`) and is never returned.
+- **Owner approval per tool.** Discovered tools are `pending`; the owner picks a
+  category (default `external_comm`; financial and privileged cannot be chosen) and
+  enables the tool. Annotations are ignored. Schemas outside a small JSON Schema subset
+  make the tool `unsupported`; `pattern` is not evaluated (ReDoS). Arguments are
+  validated against the approved schema before they leave SimAI.
+- **Dynamic tools in the registry.** `ToolRegistry` gained providers (`load(db)`) and
+  `sync(db)`. The harness syncs when it creates a run and at the start of every run
+  segment, and proactive syncs before it picks tools, so API and worker processes see
+  the same approved set. Built-in names always win. A remote tool's `version` is the
+  prefix of its approved hash, so its `schema_hash` changes when the approved definition
+  changes.
+- **Rug-pull detection.** Definitions are pinned by hash (name, title, description,
+  schema). Refresh happens on demand and daily in maintenance. A changed or removed
+  approved tool becomes `changed` / `removed`, is not offered and is audited
+  (`mcp.tools_changed`), and the owner gets a high-priority notification. A pending
+  approval for it is denied by the executor's existing `schema_changed` check. The
+  notification goes through a callback injected by `runtime`, because `mcp` must not
+  import `notify`.
+- **Policy: remote + tainted.** `Tool.remote` → `PolicyInput.remote`; `[remote] tainted =
+  "require_approval"` in `policy/defaults.toml`. Whatever its category, a remote call in
+  a tainted run needs approval, because its arguments go to a third party. Remote output
+  is always untrusted, so after the first MCP call every later remote call in that run
+  asks too.
+- Web: an MCP page (linked from Connections) to add servers, review descriptions and
+  schemas as plain text, choose a category, turn tools on or off and remove servers.
 
 ### Model gateway: small answers
 Requests that asked for fewer than `MIN_OUTPUT_TOKENS` (1,024) output tokens were always

@@ -27,6 +27,8 @@ class PolicyInput:
     category: ToolCategory
     tainted: bool = False
     emergency_stop: bool = False
+    # The call sends its arguments to a third party (remote MCP tool).
+    remote: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,10 +55,12 @@ class PolicyEngine:
         categories: dict[ToolCategory, Decision],
         tainted: dict[ToolCategory, Decision],
         tools: dict[str, Decision],
+        remote_tainted: Decision | None = None,
     ) -> None:
         self._categories = categories
         self._tainted = tainted
         self._tools = tools
+        self._remote_tainted = remote_tainted
 
     @classmethod
     def load(cls, path: Path | None = None) -> "PolicyEngine":
@@ -71,7 +75,11 @@ class PolicyEngine:
             for k, v in data.get("tainted", {}).items()
         }
         tools = {str(k): _decision(v, f"tools.{k}") for k, v in data.get("tools", {}).items()}
-        return cls(categories, tainted, tools)
+        remote = data.get("remote", {})
+        remote_tainted = (
+            _decision(remote["tainted"], "remote.tainted") if "tainted" in remote else None
+        )
+        return cls(categories, tainted, tools, remote_tainted)
 
     def evaluate(self, request: PolicyInput) -> PolicyDecision:
         if request.emergency_stop:
@@ -96,6 +104,13 @@ class PolicyEngine:
                 escalation,
                 f"tainted:{request.category}",
                 "Untrusted content is present in this run",
+            )
+        remote = self._remote_tainted if request.remote and request.tainted else None
+        if remote is not None and remote.strictness > result.decision.strictness:
+            # Whatever category the owner gave it, a remote tool receives its arguments:
+            # once untrusted content is in the run, those could carry exfiltrated data.
+            return PolicyDecision(
+                remote, "tainted:remote", "Untrusted content is present and the tool is remote"
             )
         return result
 

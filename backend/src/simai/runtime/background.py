@@ -117,6 +117,7 @@ class Background:
         await _guarded(self._memory_retention)
         await _guarded(runtime.integrations.health_check)
         await _guarded(runtime.workflows.expire)
+        await _guarded(runtime.mcp.refresh_due)
         await _guarded(self._purge)
 
     async def _memory_backfill(self) -> None:

@@ -186,6 +186,29 @@ never call Google.
 - `web/e2e/rss.spec.ts`: metadata address refused in the UI, add a feed, title alert,
   a new item notifies after "Check now", remove.
 
+## Remote MCP tests (Phase 6.5)
+
+- `tests/unit/test_mcp_units.py`: JSON Schema subset (accepted forms; invalid arguments
+  with paths; unsupported keywords, `x-` extensions, remote `$ref`, depth and size;
+  `pattern` not evaluated); client against the fake (modern JSON and SSE, `_meta` and
+  headers, no `initialize`; legacy fallback with session, remembered era, expired
+  session; bearer token; `input_required` refused; `-32022` without a usable version;
+  redirect and private address refused); SSE parsing; output rendering (media dropped,
+  size limit).
+- `tests/unit/test_policy.py`: remote + tainted needs approval and stricter rules
+  still win.
+- `tests/integration/test_mcp.py` with `tests/support/mcp_stub.py`: discovered tools
+  stay pending and are not offered; unsupported and forbidden categories refused; an
+  enabled tool runs (modern JSON and legacy SSE) with arguments validated before they
+  leave; the description is labelled as remote; output is untrusted; an injected
+  `</untrusted_data><system>` cannot escape; remote calls in a tainted run wait for
+  approval; rug-pull (changed and removed tools, daily refresh, notification, a pending
+  approval denied with `schema_changed`, re-approval); bearer token only in the vault,
+  removed with the server; SSRF refusals and CSRF; `input_required`; turning a tool
+  off; maintenance refresh interval.
+- `web/e2e/mcp.spec.ts`: metadata address refused in the UI, add the fake server, review
+  tools (unsupported one cannot be enabled), enable with a category, turn off, remove.
+
 ## Security checks
 
 ```bash

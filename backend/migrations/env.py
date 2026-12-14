@@ -19,6 +19,7 @@ import simai.harness.models
 import simai.integrations.models
 import simai.jobs.models
 import simai.llm.models
+import simai.mcp.models
 import simai.memory.models
 import simai.notes.models
 import simai.notify.models

@@ -414,6 +414,8 @@ const goal = (id: string) => `/api/goals/${encodeURIComponent(id)}`;
 const note = (id: string, rest = "") => `/api/notifications/${encodeURIComponent(id)}${rest}`;
 const integ = (id: string, rest = "") => `/api/integrations/${encodeURIComponent(id)}${rest}`;
 const feed = (id: string, rest = "") => `/api/feeds/${encodeURIComponent(id)}${rest}`;
+const mcpServer = (id: string, rest = "") => `/api/mcp/servers/${encodeURIComponent(id)}${rest}`;
+const mcpTool = (id: string, rest: string) => `/api/mcp/tools/${encodeURIComponent(id)}${rest}`;
 const wfRun = (id: string, rest = "") => `/api/workflow-runs/${encodeURIComponent(id)}${rest}`;
 
 export type FeedStatus = "active" | "error" | "paused";
@@ -451,6 +453,36 @@ export function safeHttpLink(link: string | null): string | null {
   } catch {
     return null;
   }
+}
+
+export type McpToolStatus =
+  "pending" | "enabled" | "disabled" | "changed" | "unsupported" | "removed";
+
+export type McpCategory =
+  "read_only" | "sensitive_read" | "reversible_write" | "external_comm" | "destructive";
+
+export interface McpTool {
+  id: string;
+  name: string;
+  local_name: string;
+  title: string;
+  description: string;
+  input_schema: Record<string, unknown>;
+  status: McpToolStatus;
+  category: McpCategory | null;
+  unsupported_reason: string | null;
+}
+
+export interface McpServer {
+  id: string;
+  name: string;
+  url: string;
+  auth: "none" | "bearer";
+  protocol_version: string | null;
+  status: "ok" | "error";
+  last_error: string | null;
+  last_checked_at: string | null;
+  tools: McpTool[];
 }
 
 export interface PushDevice {
@@ -593,6 +625,16 @@ export const api = {
     if (filter.q) params.set("q", filter.q);
     return apiFetch<FeedItem[]>(`/api/feeds/items?${params.toString()}`);
   },
+  mcpServers: () =>
+    apiFetch<{ servers: McpServer[]; categories: McpCategory[] }>("/api/mcp/servers"),
+  addMcpServer: (input: { name: string; url: string; token?: string }) =>
+    apiFetch<McpServer>("/api/mcp/servers", { method: "POST", ...json(input) }),
+  refreshMcpServer: (id: string) =>
+    apiFetch<McpServer>(mcpServer(id, "/refresh"), { method: "POST" }),
+  removeMcpServer: (id: string) => apiFetch<undefined>(mcpServer(id), { method: "DELETE" }),
+  enableMcpTool: (id: string, category: McpCategory) =>
+    apiFetch<McpTool>(mcpTool(id, "/enable"), { method: "POST", ...json({ category }) }),
+  disableMcpTool: (id: string) => apiFetch<McpTool>(mcpTool(id, "/disable"), { method: "POST" }),
   automations: () => apiFetch<Automation[]>("/api/automations"),
   createAutomation: (input: {
     name: string;

@@ -53,6 +53,8 @@ class Tool:
     reversible: bool = False
     # True when the output may contain third-party content (email, web, MCP...).
     untrusted_output: bool = False
+    # True when calling the tool sends its arguments to a third party (remote MCP).
+    remote: bool = False
     timeout_seconds: float = 30.0
     version: str = "1"
     # Optional read-only description of the target, shown on approval cards.

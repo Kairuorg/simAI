@@ -102,7 +102,7 @@ layers = [
     "simai.chat | simai.proactive | simai.workflows",
     "simai.harness",
     "simai.context",
-    "simai.memory | simai.notes | simai.goals | simai.notify | simai.integrations | simai.feeds",
+    "simai.memory | simai.notes | simai.goals | simai.notify | simai.integrations | simai.feeds | simai.mcp",
     "simai.tools",
     "simai.policy | simai.llm",
     "simai.audit",
@@ -121,6 +121,7 @@ forbidden_modules = [
     "simai.goals.tools",
     "simai.integrations",
     "simai.feeds",
+    "simai.mcp",
 ]
 
 [[tool.importlinter.contracts]]

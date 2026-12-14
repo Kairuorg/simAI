@@ -39,6 +39,7 @@ is subject to its terms. SimAI will:
 | Quote follow-up runs (the found quotes with Gmail's snippet and, after approval, the selected quote texts) and the drafting run's transcript | 30 days |
 | Web Push subscriptions (push service URL, browser keys, device label) | until you remove the device, or the browser unsubscribes |
 | RSS feed items (title, link, date, 500-char plain-text summary) | 30 days by item date; at most 500 per feed; deleted with the feed |
+| MCP servers and tool definitions (URL, tool names, descriptions, schemas); bearer token encrypted in the vault | until you remove the server |
 | Google OAuth tokens (encrypted in the vault) | until you disconnect (then also revoked at Google) |
 | Pending OAuth authorizations | 10 minutes |
 | Audit log | 180 days |
@@ -99,6 +100,15 @@ host sees your server's IP address and when it checks. Items are stored as plain
 (title, link, date, short summary). With a cloud model, items the assistant reads with
 `feeds_recent` or that start an automation run are sent to that model. Details:
 [docs/integrations/feeds.md](docs/integrations/feeds.md).
+
+## Remote MCP tools
+
+An MCP server you add receives the arguments of every call to its tools, which can
+include content from your conversations, together with your server's IP address and
+your token, if you set one. Tool output is stored like other tool results and, with a
+cloud model, sent to that model. No tool is used until you turn it on, and once a run
+has read third-party content, every remote call waits for your approval. Details:
+[docs/integrations/mcp.md](docs/integrations/mcp.md).
 
 ## Export
 

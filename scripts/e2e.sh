@@ -57,13 +57,21 @@ export SIMAI_E2E_FEED_PORT="${feed_port}"
 (cd backend && exec uv run --quiet python tests/support/feed_stub.py "${feed_port}") &
 feed_pid=$!
 
+# Remote MCP: a local fake MCP server (backend/tests/support/mcp_stub.py) with synthetic
+# tools; reached through the same allow-listed host as the feed stub.
+mcp_port="${SIMAI_E2E_MCP_PORT:-18438}"
+export SIMAI_E2E_MCP_PORT="${mcp_port}"
+(cd backend && exec uv run --quiet python tests/support/mcp_stub.py "${mcp_port}") &
+mcp_pid=$!
+
 dc() { docker compose -f deploy/compose.yaml -f deploy/compose.dev.yaml "$@"; }
 cleanup() {
-  kill "${stub_pid}" "${google_pid}" "${push_pid}" "${feed_pid}" >/dev/null 2>&1 || true
+  kill "${stub_pid}" "${google_pid}" "${push_pid}" "${feed_pid}" "${mcp_pid}" >/dev/null 2>&1 || true
   pkill -f "tests/support/llm_stub.py ${stub_port}" >/dev/null 2>&1 || true
   pkill -f "tests/support/google_stub.py ${google_port}" >/dev/null 2>&1 || true
   pkill -f "tests/support/push_stub.py ${push_port}" >/dev/null 2>&1 || true
   pkill -f "tests/support/feed_stub.py ${feed_port}" >/dev/null 2>&1 || true
+  pkill -f "tests/support/mcp_stub.py ${mcp_port}" >/dev/null 2>&1 || true
   dc down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "${workdir}"
 }

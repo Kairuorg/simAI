@@ -19,5 +19,10 @@ privileged = "deny"
 external_comm = "require_approval"
 sensitive_read = "require_approval"
 
+# Remote tools (MCP) send their arguments to a third-party server. Once untrusted
+# content is in the run, every remote call needs approval, whatever its category.
+[remote]
+tainted = "require_approval"
+
 # Per-tool overrides by tool name (can only be set by the owner, never by the agent).
 [tools]

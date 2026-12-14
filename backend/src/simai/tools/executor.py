@@ -175,6 +175,7 @@ class ToolExecutor:
                 category=tool.category,
                 tainted=ctx.tainted,
                 emergency_stop=self._emergency_stop(),
+                remote=tool.remote,
             )
         )
         call.decision, call.decision_rule = decision.decision, decision.rule

@@ -340,6 +340,7 @@ class Proactive:
         locale = user.locale if user else "tr"
         timezone = user.timezone if user else "UTC"
         settings = self.run_settings(profile.chat_model if profile else None)
+        await self.registry.sync(db)
         untrusted = event.source not in INTERNAL_SOURCES
         text = prompts.instruction(
             name=rule.name,

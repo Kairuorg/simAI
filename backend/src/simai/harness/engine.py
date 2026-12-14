@@ -161,6 +161,7 @@ class Harness:
         max_tokens: int | None = None,
         reasoning: Reasoning = "default",
     ) -> Run:
+        await self.executor.registry.sync(db)
         offered = self.executor.offered_tools()
         checkpoint = Checkpoint(
             system=system,
@@ -355,6 +356,9 @@ class Harness:
         await self.bus.publish(run.id, "run.recovered", {})
 
     async def _drive(self, db: AsyncSession, run: Run) -> None:
+        # Owner-approved dynamic tools (MCP) as of now; a tool disabled or changed since
+        # the run started is then unknown and refused by the executor.
+        await self.executor.registry.sync(db)
         cp = Checkpoint.model_validate(run.checkpoint)
         budgets = RunBudgets.model_validate(run.budgets)
         usage = RunUsage.model_validate(run.usage)

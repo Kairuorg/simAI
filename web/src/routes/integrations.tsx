@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -228,6 +229,13 @@ export function IntegrationsPage({ connected, error }: IntegrationsSearch) {
         {data.providers.map((p) => (
           <GoogleCard key={p.provider} provider={p} />
         ))}
+        <Card>
+          <h2 className="font-semibold">{t("mcp.linkCard")}</h2>
+          <p className="mb-3 text-sm text-muted">{t("mcp.linkHint")}</p>
+          <Link to="/mcp" className="text-sm text-accent hover:underline">
+            {t("mcp.linkOpen")}
+          </Link>
+        </Card>
       </div>
     </AppShell>
   );

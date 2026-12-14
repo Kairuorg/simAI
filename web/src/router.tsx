@@ -15,6 +15,7 @@ import { GoalsPage } from "@/routes/goals";
 import { IntegrationsPage, type IntegrationsSearch } from "@/routes/integrations";
 import { WorkflowRunPage } from "@/routes/workflow-run";
 import { FeedsPage } from "@/routes/feeds";
+import { McpPage } from "@/routes/mcp";
 import { FollowupsPage } from "@/routes/followups";
 import { MemoryPage } from "@/routes/memory";
 import { NotificationsPage } from "@/routes/notifications";
@@ -150,6 +151,13 @@ const feedsRoute = createRoute({
   component: FeedsPage,
 });
 
+const mcpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/mcp",
+  beforeLoad: requireUser,
+  component: McpPage,
+});
+
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/notifications",
@@ -189,6 +197,7 @@ export function buildRouter(queryClient: QueryClient) {
       workflowRunRoute,
       followupsRoute,
       feedsRoute,
+      mcpRoute,
       activityRoute,
       loginRoute,
       setupRoute,

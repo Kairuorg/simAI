@@ -39,6 +39,20 @@ def test_taint_escalates_but_never_loosens() -> None:
     )
 
 
+def test_remote_tools_in_a_tainted_run_always_need_approval() -> None:
+    clean = ENGINE.evaluate(PolicyInput("mcp_x_y", ToolCategory.READ_ONLY, remote=True))
+    assert clean.decision is Decision.ALLOW
+    tainted = ENGINE.evaluate(
+        PolicyInput("mcp_x_y", ToolCategory.READ_ONLY, tainted=True, remote=True)
+    )
+    assert tainted.decision is Decision.REQUIRE_APPROVAL and tainted.rule == "tainted:remote"
+    # Stricter rules still win.
+    destructive = ENGINE.evaluate(
+        PolicyInput("mcp_x_y", ToolCategory.FINANCIAL, tainted=True, remote=True)
+    )
+    assert destructive.decision is Decision.DENY
+
+
 def test_emergency_stop_wins() -> None:
     result = ENGINE.evaluate(PolicyInput("t", ToolCategory.READ_ONLY, emergency_stop=True))
     assert (result.decision, result.rule) == (Decision.DENY, "emergency_stop")

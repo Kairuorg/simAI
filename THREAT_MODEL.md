@@ -25,7 +25,7 @@ money · the host server.
 |---|---|---|---|---|
 | T1 | Indirect prompt injection via email, web or documents triggers unauthorized actions | E, T / LLM01 | Policy at the executor, taint tracking, approvals; untrusted content labelled as data | adversarial eval suite (Phase 6–7) |
 | T2 | Data exfiltration via URLs, image links or outgoing mail | I / LLM02 | Taint-based egress limits, markdown sanitizing, no remote images, approval for external_comm | security tests |
-| T3 | MCP tool poisoning or schema rug-pull | T, E / LLM03 | Descriptions treated as untrusted, schema_hash pinning, re-approval on change, allowlist | unit + adversarial tests |
+| T3 | MCP tool poisoning or schema rug-pull | T, E / LLM03 | Per-tool owner approval with an owner-chosen category (annotations ignored); descriptions neutralised, cut and labelled as remote; definition hash pinning with daily and on-demand re-discovery; changed tools disabled, owner notified, pending approvals denied (`schema_changed`); argument validation against the approved schema; output untrusted; remote calls in tainted runs need approval; SSRF guard without redirects (Phase 6.5) | `tests/unit/test_mcp_units.py`, `tests/integration/test_mcp.py`, `web/e2e/mcp.spec.ts` |
 | T4 | Memory poisoning (injected "facts" persisted) | T / LLM04 | No auto-approval from untrusted sources, provenance, versioning | memory tests |
 | T5 | Approval replay or parameter swap after approval | S, T | action_hash binding, single use, expiry | approval tests |
 | T6 | Duplicate external side effects after retries or crashes | T | idempotency keys, `uncertain` state, no blind retries | crash-recovery tests |

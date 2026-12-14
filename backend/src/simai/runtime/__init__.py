@@ -33,6 +33,8 @@ from simai.llm.catalog import Catalog, UnknownModelError, split_model_id
 from simai.llm.embeddings import EmbeddingBackend, EmbeddingService
 from simai.llm.gateway import ModelGateway
 from simai.llm.types import ChatProvider
+from simai.mcp.models import McpServer
+from simai.mcp.service import McpGateway
 from simai.memory.service import Memory
 from simai.memory.tools import memory_tools
 from simai.notes.tools import NOTE_TOOLS
@@ -122,6 +124,7 @@ class Runtime:
     integrations: Integrations
     workflows: WorkflowEngine
     feeds: Feeds
+    mcp: McpGateway
     providers: dict[str, ChatProvider] = field(default_factory=dict[str, ChatProvider])
     calendar: CalendarProvider | None = None
     mail: MailProvider | None = None
@@ -207,6 +210,13 @@ def build_runtime(
         *feeds_tools(feeds),
     )
     registry = ToolRegistry((*tools, *memory_tools(memory), *integration_tools))
+    mcp = McpGateway(
+        sessionmaker,
+        build_guard(settings, http_transport, mcp=True),
+        VaultService(keyring) if keyring is not None else None,
+        on_changed=notify_mcp_changed,
+    )
+    registry.add_provider(mcp)
     executor = ToolExecutor(
         registry,
         PolicyEngine.load(),
@@ -231,6 +241,7 @@ def build_runtime(
         integrations=integrations,
         workflows=None,  # pyright: ignore[reportArgumentType] - set below
         feeds=feeds,
+        mcp=mcp,
         providers=providers,
         calendar=calendar,
         mail=mail,
@@ -312,11 +323,47 @@ async def notify_reauth(db: AsyncSession, integration: Integration) -> None:
     )
 
 
-def build_guard(settings: Settings, transport: httpx2.AsyncBaseTransport | None = None) -> NetGuard:
+def build_guard(
+    settings: Settings, transport: httpx2.AsyncBaseTransport | None = None, *, mcp: bool = False
+) -> NetGuard:
+    """SSRF guard for owner-chosen URLs. MCP: 1 MB, 30 s (redirects are refused per call)."""
     policy = OutboundPolicy(
-        allow_http=settings.outbound_allow_http, allow_hosts=settings.outbound_hosts
+        allow_http=settings.outbound_allow_http,
+        allow_hosts=settings.outbound_hosts,
+        max_bytes=1024 * 1024 if mcp else 2 * 1024 * 1024,
+        timeout_seconds=30.0 if mcp else 10.0,
     )
     return NetGuard(policy, transport=transport)
+
+
+MCP_CHANGED_TEXT = {
+    "tr": (
+        "MCP aracı değişti: yeniden onay gerekiyor",
+        "{server} sunucusundaki {count} aracın tanımı değişti ya da kaldırıldı. "
+        "Bu araçlar sen yeniden inceleyip onaylayana kadar kullanılmayacak.",
+    ),
+    "en": (
+        "MCP tool changed: review needed",
+        "{count} tool(s) on {server} changed or disappeared. They stay off until you "
+        "review and approve them again.",
+    ),
+}
+
+
+async def notify_mcp_changed(db: AsyncSession, server: McpServer, tools: list[str]) -> None:
+    user = await auth.get_user(db, server.owner_id)
+    title, body = MCP_CHANGED_TEXT.get(user.locale if user else "tr", MCP_CHANGED_TEXT["tr"])
+    await notify.create(
+        db,
+        server.owner_id,
+        kind="mcp.changed",
+        title=title,
+        body=body.format(server=server.name, count=len(tools)),
+        priority=notify.Priority.HIGH,
+        source={"mcp_server_id": str(server.id)},
+        link="/mcp",
+        group_key=f"mcp:{server.id}:changed",
+    )
 
 
 def build_push(
