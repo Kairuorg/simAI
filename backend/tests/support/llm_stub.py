@@ -7,6 +7,7 @@ Test-only: it never runs in the application. It speaks just enough of the
 - a message containing "sil" creates a note, then asks to delete it (needs approval);
 - after a tool result it reports whether the action was rejected;
 - the daily briefing request gets a fixed JSON summary;
+- the quote follow-up request gets one fixed draft for Q1;
 - the first message containing "yavaş" stalls mid-stream until ``RELEASE`` is set
   (the worker-crash test kills the worker while it waits).
 
@@ -54,6 +55,16 @@ BRIEFING = {
     "headline": "Bugün iki görüşmen var.",
     "notes": {"E1": "Gündemi hazırla."},
     "focus": "14:00 öncesi notlarını gözden geçir.",
+}
+# The quote follow-up answer: repeats only the subject and the amount from the quote.
+FOLLOWUP = {
+    "drafts": {
+        "Q1": {
+            "subject": "Re: Web sitesi teklif",
+            "body": "Merhaba,\n\n12.500 TL tutarındaki web sitesi teklifimizi inceleme "
+            "fırsatınız oldu mu? Sorularınızı memnuniyetle yanıtlarım.\n\nİyi çalışmalar,",
+        }
+    }
 }
 RELEASE = threading.Event()
 _stalled = threading.Lock()
@@ -108,6 +119,8 @@ def plan(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return _text("Tamam, işlem tamamlandı.")
     if "Write the daily briefing" in user_text:
         return _text(json.dumps(BRIEFING, ensure_ascii=False))
+    if "Write the follow-up drafts" in user_text:
+        return _text(json.dumps(FOLLOWUP, ensure_ascii=False))
     if "hatırla" in user_text.lower():
         return _tool("memory_propose", {"content": MEMORY, "type": "preference"})
     if "sil" in user_text.lower():

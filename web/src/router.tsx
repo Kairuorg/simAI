@@ -14,6 +14,7 @@ import { AutomationsPage } from "@/routes/automations";
 import { GoalsPage } from "@/routes/goals";
 import { IntegrationsPage, type IntegrationsSearch } from "@/routes/integrations";
 import { WorkflowRunPage } from "@/routes/workflow-run";
+import { FollowupsPage } from "@/routes/followups";
 import { MemoryPage } from "@/routes/memory";
 import { NotificationsPage } from "@/routes/notifications";
 import { TodayPage } from "@/routes/today";
@@ -134,6 +135,13 @@ const workflowRunRoute = createRoute({
   },
 });
 
+const followupsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/followups",
+  beforeLoad: requireUser,
+  component: FollowupsPage,
+});
+
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/notifications",
@@ -171,6 +179,7 @@ export function buildRouter(queryClient: QueryClient) {
       notificationsRoute,
       integrationsRoute,
       workflowRunRoute,
+      followupsRoute,
       activityRoute,
       loginRoute,
       setupRoute,

@@ -1,12 +1,13 @@
-"""Workflow runs: the owner's view of a run and decisions on its approval step."""
+"""Workflow runs (the owner's view, approval decisions) and quote follow-up drafts."""
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from simai.api.deps import DbDep, RuntimeDep, SessionDep, api_error
+from simai.workflows import followup
 from simai.workflows.engine import Approval, WorkflowEngine, WorkflowError
 from simai.workflows.models import WorkflowRun
 
@@ -75,3 +76,32 @@ async def decide(
         raise api_error(409, exc.code, "The workflow is not waiting for this decision") from exc
     await db.commit()
     return workflow_out(runtime.workflows, record)
+
+
+# ----- quote follow-ups ----------------------------------------------------------------
+
+
+class FollowupPatch(BaseModel):
+    status: Literal["done", "dismissed"]
+
+
+@router.get("/followups")
+async def list_followups(
+    current: SessionDep, db: DbDep, include_closed: bool = False
+) -> list[dict[str, Any]]:
+    rows = await followup.list_followups(db, current.user.id, include_closed=include_closed)
+    return [followup.followup_out(r) for r in rows]
+
+
+@router.patch("/followups/{followup_id}")
+async def update_followup(
+    followup_id: uuid.UUID, body: FollowupPatch, current: SessionDep, db: DbDep
+) -> dict[str, Any]:
+    try:
+        row = await followup.set_status(db, current.user.id, followup_id, body.status)
+    except LookupError as exc:
+        raise api_error(404, "not_found", "Follow-up not found") from exc
+    except followup.FollowupError as exc:
+        raise api_error(409, "not_open", "This follow-up is already closed") from exc
+    await db.commit()
+    return followup.followup_out(row)

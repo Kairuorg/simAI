@@ -203,12 +203,12 @@ export const tr = {
   "integrations.title": "Bağlantılar",
   "integrations.intro":
     "Asistanın yalnızca senin bağladığın hesapları, yalnızca okuma izniyle kullanır.",
-  "integrations.google": "Google Takvim",
-  "integrations.googleHint": "Salt okunur: etkinlik başlığı, saati ve konumu.",
+  "integrations.google": "Google",
+  "integrations.googleHint": "Salt okunur. Takvim ve Gmail için izni ayrı ayrı verirsin.",
   "integrations.notConfigured":
     "Sunucuda Google OAuth istemcisi tanımlı değil (SIMAI_GOOGLE_CLIENT_ID / SECRET). Kurulum: docs/integrations/google.md.",
   "integrations.privacy":
-    "Bağlanınca SimAI takvimini yalnızca okur. Etkinlik açıklamaları ve katılımcılar alınmaz. Erişimi istediğin an kesebilirsin.",
+    "SimAI yalnızca okuma izni ister; mail gönderemez, değiştiremez, silemez. Erişimi istediğin an kesebilirsin.",
   "integrations.connect": "Google ile bağlan",
   "integrations.reconnect": "Yeniden bağlan",
   "integrations.disconnect": "Bağlantıyı kes",
@@ -222,13 +222,13 @@ export const tr = {
   "integrations.status.needs_reauth": "Yeniden bağlanmalı",
   "integrations.reauthHint":
     "Google erişimi sona erdi ya da geri alındı. Test modundaki uygulamalarda bu 7 günde bir olur.",
-  "integrations.connected": "Google Takvim bağlandı.",
+  "integrations.connected": "Google bağlandı.",
   "integrations.error.state_invalid": "Bağlantı isteği geçersiz ya da süresi dolmuş. Yeniden dene.",
   "integrations.error.denied": "Google'da izin verilmedi.",
   "integrations.error.provider_error": "Google bir hata döndürdü. Yeniden dene.",
   "integrations.error.exchange_failed": "Google ile anahtar alışverişi başarısız oldu.",
   "integrations.error.scope_missing":
-    "Takvim izni verilmedi. Bağlanırken takvim kutusunu işaretli bırak.",
+    "Hiçbir izin verilmedi. Google'ın izin ekranında en az bir kutuyu işaretli bırak.",
   "integrations.error.no_refresh_token": "Google kalıcı erişim vermedi. Yeniden dene.",
   "integrations.error.session": "Oturumun kapanmış. Giriş yapıp yeniden dene.",
   "integrations.error.not_configured": "Google bağlantısı sunucuda ayarlı değil.",
@@ -360,6 +360,48 @@ export const tr = {
   "proactive.policyNote":
     "Otonomi seviyesi yalnızca daraltır: onay ve yasak kuralları her seviyede geçerlidir. Öncelikli bildirimler sessiz saatleri beklemez.",
   "proactive.save": "Kaydet",
+  "integrations.capabilities": "İzinler",
+  "integrations.capability.calendar": "Google Takvim",
+  "integrations.capability.calendarHint":
+    "Etkinlik başlığı, saati ve konumu. Açıklamalar ve katılımcılar alınmaz.",
+  "integrations.capability.gmail": "Gmail",
+  "integrations.capability.gmailHint":
+    "Teklif takibi için: gönderdiğin mailleri ve yanıt gelip gelmediğini okur. Mail gönderemez.",
+  "integrations.addCapability": "{name} iznini ekle",
+  "integrations.removeHint":
+    "Yalnızca Gmail iznini kaldırmak için bağlantıyı kes ve yalnızca takvimle yeniden bağlan.",
+  "nav.followups": "Teklif takibi",
+  "notifications.kind.followupDrafts": "Teklif takibi",
+  "workflows.openFollowups": "Taslakları gör",
+  "automations.kind.followup": "Teklif takibi (Gmail)",
+  "automations.followupHint":
+    "Yanıt gelmemiş teklif maillerini bulur. Onayından sonra takip taslakları hazırlar. Taslaklar yalnızca SimAI'da durur; mail gönderilmez.",
+  "automations.followup.keywords": "Konu anahtar kelimeleri",
+  "automations.followup.keywordsHint":
+    "Virgülle ayır. Konusunda bunlardan biri geçen gönderilmiş mailler teklif sayılır.",
+  "automations.followup.label": "Gmail etiketi",
+  "automations.followup.labelHint":
+    "Bu etiketi taşıyan gönderilmiş mailler de teklif sayılır (boş bırakılabilir).",
+  "automations.followup.waitDays": "Kaç iş günü yanıt beklensin?",
+  "automations.followup.review":
+    "Taslak hazırlamadan önce bana sor (önerilir: onaydan önce hiçbir mail metni modele gitmez)",
+  "followups.title": "Teklif takibi",
+  "followups.intro":
+    "Yanıt gelmemiş teklifler için hazırlanan taslaklar. SimAI mail göndermez: taslağı kopyala, Gmail'de kendin gönder.",
+  "followups.showClosed": "Kapananları da göster",
+  "followups.empty": "Bekleyen takip taslağı yok.",
+  "followups.sentTo": "{recipient} · {date} tarihinde gönderildi",
+  "followups.status.drafted": "Taslak hazır",
+  "followups.status.replied": "Yanıt geldi",
+  "followups.status.done": "Tamamlandı",
+  "followups.status.dismissed": "Yok sayıldı",
+  "followups.source.model": "Asistan yazdı; göndermeden önce oku.",
+  "followups.source.template": "Hazır şablon (asistanın taslağı denetimden geçmedi ya da yoktu).",
+  "followups.copy": "Kopyala",
+  "followups.copied": "Kopyalandı",
+  "followups.openGmail": "Gmail'de aç",
+  "followups.done": "Gönderdim",
+  "followups.dismiss": "Yok say",
 } as const;
 
 export type MessageKey = keyof typeof tr;

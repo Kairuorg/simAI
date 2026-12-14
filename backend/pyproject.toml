@@ -63,7 +63,7 @@ ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0917"]
 "src/simai/memory/retrieval.py" = ["S608"]
 "src/simai/memory/text.py" = ["RUF001"]  # Turkish letters are intentional
 "src/simai/runtime/__init__.py" = ["RUF001"]  # Turkish notification text
-"src/simai/workflows/briefing.py" = ["RUF001", "RUF002"]  # Turkish text, typographic dashes
+"src/simai/workflows/{briefing,followup}.py" = ["RUF001", "RUF002"]  # Turkish text, typographic dashes
 
 [tool.pyright]
 include = ["src", "tests"]
@@ -122,7 +122,7 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Workflows use integrations only through the calendar interface and its errors"
+name = "Workflows use integrations only through the calendar/mail interfaces and their errors"
 type = "forbidden"
 source_modules = ["simai.workflows"]
 forbidden_modules = [

@@ -6,6 +6,8 @@
 - A refresh that Google answers with ``invalid_grant`` (expired or revoked grant, e.g.
   the 7-day limit of apps in "Testing") moves the integration to ``needs_reauth`` once
   and calls ``on_needs_reauth`` so the owner is told to reconnect.
+- One grant per Google account; the owner picks capabilities (calendar, gmail). Each
+  adapter checks its own scope and raises ``CapabilityMissingError`` when it is absent.
 - Nothing here logs or returns a token.
 """
 
@@ -15,7 +17,7 @@ import json
 import logging
 import secrets
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
@@ -27,6 +29,7 @@ from simai.audit import service as audit
 from simai.core.clock import utcnow
 from simai.integrations.calendar import CalendarEvent
 from simai.integrations.errors import (
+    CapabilityMissingError,
     IntegrationUnavailableError,
     NotConfiguredError,
     NotConnectedError,
@@ -34,7 +37,14 @@ from simai.integrations.errors import (
     ReauthRequiredError,
     TokenRejectedError,
 )
-from simai.integrations.google import CALENDAR_SCOPE, PROVIDER, GoogleClient, TokenSet
+from simai.integrations.google import (
+    CAPABILITIES,
+    PROVIDER,
+    GoogleClient,
+    TokenSet,
+    granted_capabilities,
+)
+from simai.integrations.mail import MailMessage
 from simai.integrations.models import Integration, OAuthState
 from simai.vault.service import SecretNotFoundError, VaultService
 
@@ -124,9 +134,18 @@ class Integrations:
 
     # ----- connect -----------------------------------------------------------------
 
-    async def start(self, db: AsyncSession, owner_id: uuid.UUID, provider: str) -> str:
+    async def start(
+        self,
+        db: AsyncSession,
+        owner_id: uuid.UUID,
+        provider: str,
+        capabilities: Iterable[str] = ("calendar",),
+    ) -> str:
         """Create a pending authorization; returns the provider's consent URL."""
         google, _ = self.require(provider)
+        chosen = [c for c in dict.fromkeys(capabilities) if c in CAPABILITIES]
+        if not chosen:
+            raise OAuthFlowError("scope_missing")
         now = self._clock()
         await db.execute(
             delete(OAuthState).where(OAuthState.owner_id == owner_id, OAuthState.expires_at < now)
@@ -149,9 +168,10 @@ class Integrations:
             actor="user",
             owner_id=owner_id,
             target=f"integration:{provider}",
+            details={"capabilities": chosen},
         )
         await db.flush()
-        return google.authorize_url(state, verifier)
+        return google.authorize_url(state, verifier, chosen)
 
     async def complete(
         self,
@@ -190,7 +210,8 @@ class Integrations:
             tokens = await google.exchange(code, pending.code_verifier)
         except (ReauthRequiredError, IntegrationUnavailableError) as exc:
             raise OAuthFlowError("exchange_failed") from exc
-        if CALENDAR_SCOPE not in tokens.scopes:
+        if not granted_capabilities(tokens.scopes):
+            # The owner unticked every capability: keep nothing.
             await google.revoke(tokens.refresh_token or tokens.access_token)
             raise OAuthFlowError("scope_missing")
         if tokens.refresh_token is None:
@@ -246,9 +267,18 @@ class Integrations:
         return data  # pyright: ignore[reportUnknownVariableType]
 
     async def access_token(
-        self, owner_id: uuid.UUID, provider: str = PROVIDER, *, force_refresh: bool = False
+        self,
+        owner_id: uuid.UUID,
+        provider: str = PROVIDER,
+        *,
+        capability: str | None = None,
+        force_refresh: bool = False,
     ) -> str:
-        """A valid access token, refreshed when needed. Uses its own transaction."""
+        """A valid access token, refreshed when needed. Uses its own transaction.
+
+        With ``capability`` the grant must include that capability's scope, otherwise
+        ``CapabilityMissingError`` (the owner can add it by connecting again).
+        """
         google, vault = self.require(provider)
         async with self._sessionmaker() as db:
             # The row lock serialises refreshes of the same grant across workers.
@@ -257,6 +287,8 @@ class Integrations:
                 raise NotConnectedError(provider)
             if integration.status != Status.ACTIVE:
                 raise ReauthRequiredError(provider)
+            if capability is not None and CAPABILITIES[capability] not in integration.scopes:
+                raise CapabilityMissingError(capability)
             try:
                 stored = await self._tokens(db, integration)
             except ReauthRequiredError:
@@ -274,8 +306,8 @@ class Integrations:
                 return str(stored["access_token"])
             try:
                 fresh = await google.refresh(str(stored["refresh_token"]))
-                if fresh.scopes and CALENDAR_SCOPE not in fresh.scopes:
-                    raise ReauthRequiredError("calendar scope withdrawn")
+                if fresh.scopes and not granted_capabilities(fresh.scopes):
+                    raise ReauthRequiredError("all capabilities withdrawn")
             except ReauthRequiredError:
                 await self._needs_reauth(db, integration, "invalid_grant")
                 await db.commit()
@@ -288,10 +320,14 @@ class Integrations:
             if integration.secret_id is None:  # pragma: no cover - checked by _tokens
                 raise ReauthRequiredError(provider)
             await vault.replace(db, integration.secret_id, owner_id, _dump(fresh, refresh_token))
+            if fresh.scopes:
+                integration.scopes = sorted(fresh.scopes)
             integration.access_expires_at = fresh.expires_at
             integration.last_health_at = now
             integration.last_error = None
             await db.commit()
+            if capability is not None and CAPABILITIES[capability] not in integration.scopes:
+                raise CapabilityMissingError(capability)
             return fresh.access_token
 
     async def require_reauth(self, owner_id: uuid.UUID, provider: str, reason: str) -> None:
@@ -414,6 +450,7 @@ def integration_out(integration: Integration) -> dict[str, Any]:
         "provider": integration.provider,
         "account_label": integration.account_label,
         "scopes": integration.scopes,
+        "capabilities": granted_capabilities(integration.scopes),
         "status": integration.status,
         "last_health_at": (
             integration.last_health_at.isoformat() if integration.last_health_at else None
@@ -433,13 +470,59 @@ class GoogleCalendar:
         self, owner_id: uuid.UUID, start: datetime, end: datetime, *, limit: int
     ) -> list[CalendarEvent]:
         google, _ = self._integrations.require(PROVIDER)
-        token = await self._integrations.access_token(owner_id)
+        return await _with_token(
+            self._integrations,
+            owner_id,
+            "calendar",
+            lambda token: google.list_events(token, start, end, limit=limit),
+        )
+
+
+async def _with_token[T](
+    integrations: Integrations,
+    owner_id: uuid.UUID,
+    capability: str,
+    call: Callable[[str], Awaitable[T]],
+) -> T:
+    """Call a Google API with a valid token: one forced refresh on 401, then reconnect."""
+    token = await integrations.access_token(owner_id, capability=capability)
+    try:
         try:
-            try:
-                return await google.list_events(token, start, end, limit=limit)
-            except TokenRejectedError:
-                token = await self._integrations.access_token(owner_id, force_refresh=True)
-                return await google.list_events(token, start, end, limit=limit)
-        except (TokenRejectedError, ReauthRequiredError) as exc:
-            await self._integrations.require_reauth(owner_id, PROVIDER, "calendar_forbidden")
-            raise ReauthRequiredError(PROVIDER) from exc
+            return await call(token)
+        except TokenRejectedError:
+            token = await integrations.access_token(
+                owner_id, capability=capability, force_refresh=True
+            )
+            return await call(token)
+    except (TokenRejectedError, ReauthRequiredError) as exc:
+        await integrations.require_reauth(owner_id, PROVIDER, f"{capability}_forbidden")
+        raise ReauthRequiredError(PROVIDER) from exc
+
+
+class GoogleMail:
+    """``MailProvider`` backed by the owner's Gmail (``gmail.readonly``)."""
+
+    def __init__(self, integrations: Integrations) -> None:
+        self._integrations = integrations
+
+    async def search(self, owner_id: uuid.UUID, query: str, *, limit: int) -> list[MailMessage]:
+        google, _ = self._integrations.require(PROVIDER)
+
+        async def call(token: str) -> list[MailMessage]:
+            ids = await google.gmail_ids(token, query, limit=limit)
+            found = [await google.gmail_message(token, message_id) for message_id in ids]
+            return [m for m in found if m is not None]
+
+        return await _with_token(self._integrations, owner_id, "gmail", call)
+
+    async def thread(self, owner_id: uuid.UUID, thread_id: str) -> list[MailMessage]:
+        google, _ = self._integrations.require(PROVIDER)
+        return await _with_token(
+            self._integrations, owner_id, "gmail", lambda t: google.gmail_thread(t, thread_id)
+        )
+
+    async def body(self, owner_id: uuid.UUID, message_id: str) -> str:
+        google, _ = self._integrations.require(PROVIDER)
+        return await _with_token(
+            self._integrations, owner_id, "gmail", lambda t: google.gmail_body(t, message_id)
+        )

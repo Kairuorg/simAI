@@ -1,4 +1,4 @@
-"""Fake Google OAuth + Calendar for tests. Test-only: never used by the application.
+"""Fake Google OAuth + Calendar + Gmail for tests. Test-only: never used by the application.
 
 One implementation serves two harnesses:
 - integration tests: ``FakeGoogle.transport()`` is an ``httpx2.MockTransport``;
@@ -7,13 +7,16 @@ One implementation serves two harnesses:
 
 It enforces what matters for SimAI's client: client credentials, single-use codes
 bound to the PKCE challenge and redirect URI, refresh tokens that can expire or be
-revoked (``invalid_grant``), bearer tokens on the APIs, and the ``fields`` filter.
-All events are synthetic.
+revoked (``invalid_grant``), bearer tokens on the APIs, the scopes each token carries
+(only those requested *and* allowed by the "user"), and the ``fields`` filter.
+Gmail is read-only here as in Google: any non-GET request to it is recorded in
+``gmail_writes`` (tests assert it stays empty). All events and messages are synthetic.
 """
 
 import base64
 import hashlib
 import json
+import re
 import secrets
 import sys
 import threading
@@ -30,7 +33,10 @@ CLIENT_ID = "fake-client.apps.googleusercontent.com"
 CLIENT_SECRET = "fake-client-secret"
 EMAIL = "owner@example.com"
 CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
-ALL_SCOPES = ("openid", "https://www.googleapis.com/auth/userinfo.email", CALENDAR_SCOPE)
+GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+EMAIL_SCOPE = "https://www.googleapis.com/auth/userinfo.email"
+ALL_SCOPES = ("openid", EMAIL_SCOPE, CALENDAR_SCOPE)
+REQUESTED = {"email": EMAIL_SCOPE}  # short scope names Google expands
 
 Reply = tuple[int, dict[str, str], bytes]
 
@@ -57,6 +63,35 @@ def event(
     }
 
 
+def message(
+    message_id: str,
+    subject: str,
+    sent_at: datetime,
+    *,
+    sender: str = EMAIL,
+    to: str = "musteri@example.com",
+    body: str = "",
+    thread: str | None = None,
+    labels: tuple[str, ...] = ("SENT",),
+) -> dict[str, Any]:
+    """A synthetic Gmail message (owner-sent by default)."""
+    return {
+        "id": message_id,
+        "threadId": thread or message_id,
+        "labelIds": list(labels),
+        "internalDate": str(int(sent_at.timestamp() * 1000)),
+        "from": sender,
+        "to": to,
+        "subject": subject,
+        "body": body,
+        "snippet": body[:100],
+    }
+
+
+def _b64(text: str) -> str:
+    return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
+
+
 def all_day(event_id: str, title: str, day: str) -> dict[str, Any]:
     return {
         "id": event_id,
@@ -68,15 +103,26 @@ def all_day(event_id: str, title: str, day: str) -> dict[str, Any]:
 
 
 class FakeGoogle:
-    def __init__(self, *events: dict[str, Any], base: str = "https://google.test") -> None:
+    def __init__(
+        self,
+        *events: dict[str, Any],
+        messages: list[dict[str, Any]] | None = None,
+        base: str = "https://google.test",
+    ) -> None:
         self.base = base.rstrip("/")
         self.events = list(events)
-        self.granted_scopes: tuple[str, ...] = ALL_SCOPES
+        self.messages = list(messages or [])
+        # What the "user" allows on the consent screen; tokens carry the requested subset.
+        self.granted_scopes: tuple[str, ...] = (*ALL_SCOPES, GMAIL_SCOPE)
         self.access_ttl = 3600
         self.issue_refresh_token = True
         self.codes: dict[str, dict[str, str]] = {}
         self.refresh_tokens: set[str] = set()
         self.access_tokens: dict[str, datetime] = {}
+        self.token_scopes: dict[str, tuple[str, ...]] = {}  # access/refresh token → scopes
+        self.gmail_requests: list[tuple[str, dict[str, list[str]]]] = []
+        self.gmail_writes: list[str] = []
+        self.fail_gmail: list[tuple[int, str]] = []
         self.revoked: list[str] = []
         self.token_requests: list[str] = []  # grant types
         self.api_requests: list[dict[str, list[str]]] = []
@@ -95,6 +141,7 @@ class FakeGoogle:
             "google_revoke_url": f"{self.base}/revoke",
             "google_userinfo_url": f"{self.base}/v1/userinfo",
             "google_calendar_url": f"{self.base}/calendar/v3",
+            "google_gmail_url": f"{self.base}/gmail/v1",
         }
 
     # ----- test controls ---------------------------------------------------------------
@@ -127,26 +174,31 @@ class FakeGoogle:
         if q.get("code_challenge_method") != "S256" or not q.get("code_challenge"):
             return _json(400, {"error": "invalid_request", "detail": "PKCE required"})
         code = secrets.token_urlsafe(16)
+        requested = {REQUESTED.get(s, s) for s in q.get("scope", "").split()}
+        scopes = tuple(s for s in self.granted_scopes if s in requested)
         with self._lock:
             self.codes[code] = {
                 "challenge": q["code_challenge"],
                 "redirect_uri": q.get("redirect_uri", ""),
+                "scopes": " ".join(scopes),
             }
         back = urlencode({"code": code, "state": q.get("state", "")})
         return 302, {"Location": f"{q.get('redirect_uri')}?{back}"}, b""
 
-    def _issue(self, *, refresh: bool) -> dict[str, Any]:
+    def _issue(self, scopes: tuple[str, ...], *, refresh: bool) -> dict[str, Any]:
         access = "ya29." + secrets.token_urlsafe(24)
         body: dict[str, Any] = {
             "access_token": access,
             "expires_in": self.access_ttl,
             "token_type": "Bearer",
-            "scope": " ".join(self.granted_scopes),
+            "scope": " ".join(scopes),
         }
         self.access_tokens[access] = datetime.now(UTC) + timedelta(seconds=self.access_ttl)
+        self.token_scopes[access] = scopes
         if refresh and self.issue_refresh_token:
             token = "1//" + secrets.token_urlsafe(32)
             self.refresh_tokens.add(token)
+            self.token_scopes[token] = scopes
             body["refresh_token"] = token
         return body
 
@@ -167,11 +219,13 @@ class FakeGoogle:
                     or pending["redirect_uri"] != form.get("redirect_uri")
                 ):
                     return _json(400, {"error": "invalid_grant"})
-                return _json(200, self._issue(refresh=True))
+                scopes = tuple(pending["scopes"].split())
+                return _json(200, self._issue(scopes, refresh=True))
             if grant == "refresh_token":
-                if form.get("refresh_token") not in self.refresh_tokens:
+                token = form.get("refresh_token", "")
+                if token not in self.refresh_tokens:
                     return _json(400, {"error": "invalid_grant"})
-                return _json(200, self._issue(refresh=False))
+                return _json(200, self._issue(self.token_scopes.get(token, ()), refresh=False))
         return _json(400, {"error": "unsupported_grant_type"})
 
     def _bearer(self, headers: dict[str, str]) -> bool:
@@ -179,6 +233,115 @@ class FakeGoogle:
         with self._lock:
             expiry = self.access_tokens.get(token)
         return expiry is not None and expiry > datetime.now(UTC)
+
+    def _has_scope(self, headers: dict[str, str], scope: str) -> bool:
+        token = headers.get("authorization", "").removeprefix("Bearer ")
+        with self._lock:
+            return scope in self.token_scopes.get(token, ()) and scope in self.granted_scopes
+
+    # ----- Gmail ---------------------------------------------------------------------
+
+    def _matches(self, item: dict[str, Any], query: str) -> bool:
+        now = datetime.now(UTC)
+        if "in:sent" in query and "SENT" not in item["labelIds"]:
+            return False
+        newer = re.search(r"newer_than:(\d+)d", query)
+        if newer:
+            sent = datetime.fromtimestamp(int(item["internalDate"]) / 1000, tz=UTC)
+            if sent < now - timedelta(days=int(newer.group(1))):
+                return False
+        group = re.search(r"\((.*)\)", query)
+        if group:
+            for term in group.group(1).split(" OR "):
+                subject = re.fullmatch(r'subject:"(.+)"', term)
+                label = re.fullmatch(r"label:(\S+)", term)
+                if subject and subject.group(1).lower() in item["subject"].lower():
+                    return True
+                if label and label.group(1).lower() in [x.lower() for x in item["labelIds"]]:
+                    return True
+            return False
+        free = re.sub(r"\S+:\S+", "", query).strip().lower()
+        text = f"{item['subject']} {item['body']} {item['from']}".lower()
+        return not free or free in text
+
+    def _meta(self, item: dict[str, Any], wanted: list[str], *, snippet: bool) -> dict[str, Any]:
+        headers = {"From": item["from"], "To": item["to"], "Subject": item["subject"]}
+        out: dict[str, Any] = {
+            "id": item["id"],
+            "threadId": item["threadId"],
+            "labelIds": item["labelIds"],
+            "internalDate": item["internalDate"],
+            "payload": {
+                "headers": [{"name": k, "value": v} for k, v in headers.items() if k in wanted]
+            },
+        }
+        if snippet:
+            out["snippet"] = item["snippet"]
+        return out
+
+    def _gmail(
+        self, method: str, path: str, q: dict[str, list[str]], headers: dict[str, str]
+    ) -> Reply:
+        self.gmail_requests.append((path, q))
+        if method != "GET":
+            self.gmail_writes.append(f"{method} {path}")
+            return _json(405, {"error": {"code": 405}})
+        with self._lock:
+            forced = self.fail_gmail.pop(0) if self.fail_gmail else None
+        if forced is not None:
+            code, reason = forced
+            return _json(code, {"error": {"code": code, "errors": [{"reason": reason}]}})
+        if not self._bearer(headers):
+            return _json(401, {"error": {"code": 401}})
+        if not self._has_scope(headers, GMAIL_SCOPE):
+            return _json(403, {"error": {"errors": [{"reason": "insufficientPermissions"}]}})
+        rest = path.removeprefix("/gmail/v1/users/me/")
+        wanted = q.get("metadataHeaders", [])
+        by_id = {m["id"]: m for m in self.messages}
+        if rest == "messages":
+            query = q.get("q", [""])[0]
+            found = sorted(
+                (m for m in self.messages if self._matches(m, query)),
+                key=lambda m: -int(m["internalDate"]),
+            )
+            limit = int(q.get("maxResults", ["100"])[0])
+            return _json(
+                200,
+                {"messages": [{"id": m["id"], "threadId": m["threadId"]} for m in found[:limit]]},
+            )
+        if rest.startswith("messages/"):
+            item = by_id.get(rest.removeprefix("messages/"))
+            if item is None:
+                return _json(404, {"error": {"code": 404}})
+            if q.get("format", [""])[0] == "full":
+                return _json(
+                    200,
+                    {
+                        "id": item["id"],
+                        "payload": {
+                            "mimeType": "multipart/alternative",
+                            "parts": [
+                                {"mimeType": "text/plain", "body": {"data": _b64(item["body"])}},
+                                {"mimeType": "text/html", "body": {"data": _b64("<p>html</p>")}},
+                            ],
+                        },
+                    },
+                )
+            return _json(200, self._meta(item, wanted, snippet=True))
+        if rest.startswith("threads/"):
+            thread_id = rest.removeprefix("threads/")
+            items = [m for m in self.messages if m["threadId"] == thread_id]
+            if not items:
+                return _json(404, {"error": {"code": 404}})
+            items.sort(key=lambda m: int(m["internalDate"]))
+            return _json(
+                200,
+                {
+                    "id": thread_id,
+                    "messages": [self._meta(m, wanted, snippet=False) for m in items],
+                },
+            )
+        return _json(404, {"error": {"code": 404}})
 
     def _events(self, q: dict[str, list[str]], headers: dict[str, str]) -> Reply:
         self.api_requests.append(q)
@@ -189,7 +352,7 @@ class FakeGoogle:
             return _json(code, {"error": {"code": code, "errors": [{"reason": reason}]}})
         if not self._bearer(headers):
             return _json(401, {"error": {"code": 401}})
-        if CALENDAR_SCOPE not in self.granted_scopes:
+        if not self._has_scope(headers, CALENDAR_SCOPE):
             return _json(403, {"error": {"errors": [{"reason": "insufficientPermissions"}]}})
         lo = datetime.fromisoformat(q["timeMin"][0])
         hi = datetime.fromisoformat(q["timeMax"][0])
@@ -229,6 +392,8 @@ class FakeGoogle:
             return _json(200, {"email": EMAIL, "email_verified": True})
         if method == "GET" and path == "/calendar/v3/calendars/primary/events":
             return self._events(query, headers)
+        if path.startswith("/gmail/v1/"):
+            return self._gmail(method, path, query, headers)
         return _json(404, {"error": "not_found"})
 
     # ----- harnesses -------------------------------------------------------------------
@@ -265,6 +430,12 @@ class FakeGoogle:
             def do_POST(self) -> None:
                 self._reply("POST")
 
+            def do_PUT(self) -> None:
+                self._reply("PUT")
+
+            def do_DELETE(self) -> None:
+                self._reply("DELETE")
+
             def log_message(self, format: str, *args: Any) -> None:
                 return
 
@@ -281,9 +452,33 @@ def demo_events(timezone: str = "Europe/Istanbul") -> list[dict[str, Any]]:
     ]
 
 
+def demo_messages() -> list[dict[str, Any]]:
+    """One unanswered synthetic quote sent five days ago, and one answered (E2E)."""
+    now = datetime.now(UTC)
+    return [
+        message(
+            "e2e-q1",
+            "Web sitesi teklif",
+            now - timedelta(days=5),
+            to="Örnek Müşteri <musteri@example.com>",
+            body="Merhaba,\nWeb sitesi için teklifimiz toplam 12.500 TL'dir.\nSaygılarımla",
+        ),
+        message("e2e-q2", "Logo teklif", now - timedelta(days=6), to="baska@example.com"),
+        message(
+            "e2e-q2r",
+            "Re: Logo teklif",
+            now - timedelta(days=5),
+            sender="baska@example.com",
+            to=EMAIL,
+            thread="e2e-q2",
+            labels=("INBOX",),
+        ),
+    ]
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 18435
     import os
 
     host = os.environ.get("SIMAI_E2E_STUB_HOST", "127.0.0.1")
-    FakeGoogle(*demo_events()).serve(host, port).serve_forever()
+    FakeGoogle(*demo_events(), messages=demo_messages()).serve(host, port).serve_forever()

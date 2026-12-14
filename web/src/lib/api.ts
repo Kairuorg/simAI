@@ -252,20 +252,29 @@ export interface AppNotification {
 
 export type NotifyAction = { kind: "notify"; title: string; body?: string; priority?: Priority };
 export type AgentRunAction = { kind: "agent_run"; prompt: string; title?: string | null };
+export interface FollowupParams {
+  keywords?: string[];
+  label?: string;
+  wait_days?: number;
+  require_review?: boolean;
+}
 export type WorkflowAction = {
   kind: "workflow";
-  workflow: "daily_briefing";
+  workflow: "daily_briefing" | "quote_followup";
   title?: string | null;
+  params?: FollowupParams;
 };
 export type AutomationAction = NotifyAction | AgentRunAction | WorkflowAction;
 
 export type IntegrationStatus = "active" | "needs_reauth";
+export type Capability = "calendar" | "gmail";
 
 export interface IntegrationConnection {
   id: string;
   provider: string;
   account_label: string;
   scopes: string[];
+  capabilities: Capability[];
   status: IntegrationStatus;
   last_health_at: string | null;
   last_error: string | null;
@@ -284,6 +293,21 @@ export interface Briefing {
   body: string;
   summary: "model" | "fallback" | null;
   created_at: string;
+}
+
+export type FollowupStatus = "drafted" | "replied" | "done" | "dismissed";
+
+export interface Followup {
+  id: string;
+  recipient: string;
+  subject: string;
+  sent_at: string;
+  thread_id: string;
+  status: FollowupStatus;
+  draft_subject: string | null;
+  draft_body: string | null;
+  draft_source: "model" | "template" | null;
+  updated_at: string;
 }
 
 export type WorkflowName = "daily_briefing" | "quote_followup";
@@ -509,8 +533,11 @@ export const api = {
   saveProactiveSettings: (input: ProactiveSettings) =>
     apiFetch<ProactiveSettings>("/api/proactive/settings", { method: "PUT", ...json(input) }),
   integrations: () => apiFetch<{ providers: IntegrationProvider[] }>("/api/integrations"),
-  connectIntegration: (provider: "google") =>
-    apiFetch<{ url: string }>(integ(provider, "/connect"), { method: "POST" }),
+  connectIntegration: (provider: "google", capabilities: Capability[]) =>
+    apiFetch<{ url: string }>(integ(provider, "/connect"), {
+      method: "POST",
+      ...json({ capabilities }),
+    }),
   checkIntegration: (id: string) =>
     apiFetch<IntegrationConnection>(integ(id, "/check"), { method: "POST" }),
   disconnectIntegration: (id: string) => apiFetch<undefined>(integ(id), { method: "DELETE" }),
@@ -522,7 +549,21 @@ export const api = {
       method: "POST",
       ...json({ approve, selected }),
     }),
+  followups: (includeClosed = false) =>
+    apiFetch<Followup[]>(`/api/followups${includeClosed ? "?include_closed=true" : ""}`),
+  updateFollowup: (id: string, status: "done" | "dismissed") =>
+    apiFetch<Followup>(`/api/followups/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      ...json({ status }),
+    }),
 };
+
+/** Opens the quote's thread in Gmail; ids are checked so nothing else can be linked. */
+export function gmailThreadUrl(threadId: string): string | null {
+  return /^[A-Za-z0-9_-]{1,64}$/.test(threadId)
+    ? `https://mail.google.com/mail/u/0/#all/${threadId}`
+    : null;
+}
 
 /** Only an https Google consent page (or a local fake in dev/E2E) may be opened. */
 export function isSafeConsentUrl(url: string): boolean {
@@ -549,4 +590,14 @@ export function parseDailyCron(cron: string): { time: string; weekdaysOnly: bool
   const [, minute = "", hour = "", days = ""] = match;
   const pad = (v: string) => v.padStart(2, "0");
   return { time: `${pad(hour)}:${pad(minute)}`, weekdaysOnly: days === "1-5" };
+}
+
+/** "teklif, fiyat teklifi" → ["teklif", "fiyat teklifi"] (validated again by the server). */
+export function parseKeywords(text: string): string[] {
+  const seen = new Set<string>();
+  for (const part of text.split(",")) {
+    const word = part.trim();
+    if (word) seen.add(word);
+  }
+  return [...seen].slice(0, 10);
 }

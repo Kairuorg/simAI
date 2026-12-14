@@ -20,8 +20,9 @@ from simai.harness.events import RunEventBus
 from simai.harness.state import RunBudgets, RunSettings
 from simai.integrations.calendar import CalendarProvider, calendar_tools
 from simai.integrations.google import GoogleClient, GoogleConfig
+from simai.integrations.mail import MailProvider, mail_tools
 from simai.integrations.models import Integration
-from simai.integrations.service import GoogleCalendar, Integrations
+from simai.integrations.service import GoogleCalendar, GoogleMail, Integrations
 from simai.llm.adapters.anthropic import AnthropicProvider
 from simai.llm.adapters.openai_compat import OpenAICompatProvider
 from simai.llm.catalog import Catalog, UnknownModelError, split_model_id
@@ -43,6 +44,7 @@ from simai.vault.keyring import Keyring
 from simai.vault.service import VaultService
 from simai.workflows.briefing import briefing_workflow
 from simai.workflows.engine import WorkflowEngine
+from simai.workflows.followup import followup_workflow
 
 BUILTIN_TOOLS: tuple[Tool, ...] = (TIME_NOW, *NOTE_TOOLS, *GOAL_TOOLS)
 
@@ -116,6 +118,7 @@ class Runtime:
     workflows: WorkflowEngine
     providers: dict[str, ChatProvider] = field(default_factory=dict[str, ChatProvider])
     calendar: CalendarProvider | None = None
+    mail: MailProvider | None = None
 
     def route_for(self, chat_model: str | None) -> list[str]:
         return [chat_model or self.settings.default_chat_model, *self.settings.fallback_model_ids]
@@ -159,6 +162,7 @@ def build_runtime(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     embedding_backend: EmbeddingBackend | None = None,
     calendar: CalendarProvider | None = None,
+    mail: MailProvider | None = None,
     keyring: Keyring | None = None,
     http_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> Runtime:
@@ -169,6 +173,8 @@ def build_runtime(
     integrations = build_integrations(settings, sessionmaker, keyring, http_transport)
     if calendar is None and integrations.configured():
         calendar = GoogleCalendar(integrations)
+    if mail is None and integrations.configured():
+        mail = GoogleMail(integrations)
     catalog = Catalog.load()
     ceilings = provider_ceilings(settings)
     gateway = ModelGateway(catalog, providers, ceilings, sleep=sleep)
@@ -180,7 +186,10 @@ def build_runtime(
     context = ContextEngine(
         memory, max_items=settings.memory_context_items, max_chars=settings.memory_context_chars
     )
-    integration_tools = calendar_tools(calendar) if calendar is not None else ()
+    integration_tools = (
+        *(calendar_tools(calendar) if calendar is not None else ()),
+        *(mail_tools(mail) if mail is not None else ()),
+    )
     registry = ToolRegistry((*tools, *memory_tools(memory), *integration_tools))
     executor = ToolExecutor(
         registry,
@@ -207,6 +216,7 @@ def build_runtime(
         workflows=None,  # pyright: ignore[reportArgumentType] - set below
         providers=providers,
         calendar=calendar,
+        mail=mail,
     )
 
     def run_settings(chat_model: str | None) -> RunSettings:
@@ -233,7 +243,7 @@ def build_runtime(
         harness,
         context,
         run_settings,
-        [briefing_workflow(sessionmaker, calendar)],
+        [briefing_workflow(sessionmaker, calendar), followup_workflow(sessionmaker, mail)],
     )
     for kind in runtime.workflows.run_kinds:
         harness.hooks[kind] = runtime.workflows.on_run_finished
@@ -241,8 +251,8 @@ def build_runtime(
 
 
 REAUTH_TEXT = {
-    "tr": ("Google Takvim bağlantısını yenile", "Erişimin süresi doldu ya da geri alındı."),
-    "en": ("Reconnect Google Calendar", "Access expired or was revoked."),
+    "tr": ("Google bağlantısını yenile", "Erişimin süresi doldu ya da geri alındı."),
+    "en": ("Reconnect Google", "Access expired or was revoked."),
 }
 
 

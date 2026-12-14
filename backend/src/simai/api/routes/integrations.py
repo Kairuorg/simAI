@@ -1,11 +1,12 @@
 """Integrations (Google OAuth connect/callback/check/disconnect) and the daily briefing."""
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, Field
 
 from simai.api.deps import (
     DbDep,
@@ -57,12 +58,23 @@ async def list_integrations(current: SessionDep, db: DbDep, runtime: RuntimeDep)
     }
 
 
+class ConnectIn(BaseModel):
+    capabilities: list[Literal["calendar", "gmail"]] = Field(
+        default_factory=lambda: ["calendar"], min_length=1, max_length=2
+    )
+
+
 @router.post("/integrations/{provider}/connect")
 async def connect(
-    provider: str, current: SessionDep, db: DbDep, runtime: RuntimeDep
+    provider: str,
+    current: SessionDep,
+    db: DbDep,
+    runtime: RuntimeDep,
+    body: ConnectIn | None = None,
 ) -> dict[str, str]:
+    capabilities = (body or ConnectIn()).capabilities
     try:
-        url = await runtime.integrations.start(db, current.user.id, provider)
+        url = await runtime.integrations.start(db, current.user.id, provider, capabilities)
     except NotConfiguredError as exc:
         raise api_error(409, "not_configured", "This integration is not configured") from exc
     await db.commit()

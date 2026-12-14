@@ -101,6 +101,7 @@ class Settings(BaseSettings):
     google_revoke_url: str = "https://oauth2.googleapis.com/revoke"
     google_userinfo_url: str = "https://openidconnect.googleapis.com/v1/userinfo"
     google_calendar_url: str = "https://www.googleapis.com/calendar/v3"
+    google_gmail_url: str = "https://gmail.googleapis.com/gmail/v1"
     # How often a connected account's grant is verified by a refresh.
     integration_health_hours: float = Field(default=6.0, gt=0)
 
@@ -124,6 +125,7 @@ class Settings(BaseSettings):
                 self.google_revoke_url,
                 self.google_userinfo_url,
                 self.google_calendar_url,
+                self.google_gmail_url,
             )
             if any(not url.startswith("https://") for url in google):
                 raise ValueError("Google endpoints must use https in prod")

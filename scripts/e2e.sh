@@ -22,7 +22,7 @@ export SIMAI_DEFAULT_CHAT_MODEL="openai_compat:qwen3.5:4b"
 (cd backend && exec uv run --quiet python tests/support/llm_stub.py "${stub_port}") &
 stub_pid=$!
 
-# Google: a local fake (backend/tests/support/google_stub.py) with synthetic events.
+# Google: a local fake (backend/tests/support/google_stub.py) with synthetic events and mail.
 # The browser reaches it on localhost; the containers via host.docker.internal.
 # E2E never uses a real Google account or the owner's OAuth client.
 google_port="${SIMAI_E2E_GOOGLE_PORT:-18435}"
@@ -34,6 +34,7 @@ export SIMAI_GOOGLE_TOKEN_URL="${google_host}/token"
 export SIMAI_GOOGLE_REVOKE_URL="${google_host}/revoke"
 export SIMAI_GOOGLE_USERINFO_URL="${google_host}/v1/userinfo"
 export SIMAI_GOOGLE_CALENDAR_URL="${google_host}/calendar/v3"
+export SIMAI_GOOGLE_GMAIL_URL="${google_host}/gmail/v1"
 (cd backend && exec uv run --quiet python tests/support/google_stub.py "${google_port}") &
 google_pid=$!
 

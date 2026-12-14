@@ -25,6 +25,7 @@ from simai.proactive import engine as proactive_engine
 from simai.runtime import Runtime, build_runtime
 from simai.vault.keyring import Keyring
 from simai.workflows import engine as workflow_engine
+from simai.workflows import followup
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +128,7 @@ class Background:
             await notify.purge(db)
             await self.runtime.proactive.purge(db)
             await self.runtime.workflows.purge(db)
+            await followup.purge(db)
             await self.runtime.integrations.purge_states(db)
             await db.commit()
 

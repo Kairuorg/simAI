@@ -1,5 +1,8 @@
 # Google Calendar (read-only)
 
+Gmail (read-only, quote follow-up) shares this connection and client: see
+[gmail.md](gmail.md).
+
 SimAI reads your Google Calendar with **your own** OAuth client. Nothing goes through a
 central SimAI service. Scopes: `openid`,
 `https://www.googleapis.com/auth/userinfo.email` and
@@ -42,8 +45,10 @@ central SimAI service. Scopes: `openid`,
 
 Connections → **Connect with Google** → pick the test account. Google shows *"Google
 hasn't verified this app"* for apps in Testing: choose **Advanced → Go to <project>**.
-Keep the calendar box ticked. SimAI checks the granted scopes; if calendar access is
-missing it revokes the grant and shows an error.
+Tick the permissions you want in SimAI first (Calendar, Gmail), then keep those boxes
+ticked on Google's consent screen. SimAI checks the granted scopes: if none of the
+requested permissions was granted it revokes the grant and shows an error; a partial
+grant is kept and the Connections page shows what was granted.
 
 ## Limits you should know
 
@@ -61,6 +66,7 @@ missing it revokes the grant and shows an error.
 ## Endpoints (tests and E2E only)
 
 `SIMAI_GOOGLE_AUTH_URL`, `SIMAI_GOOGLE_TOKEN_URL`, `SIMAI_GOOGLE_REVOKE_URL`,
-`SIMAI_GOOGLE_USERINFO_URL`, `SIMAI_GOOGLE_CALENDAR_URL` default to Google's real
+`SIMAI_GOOGLE_USERINFO_URL`, `SIMAI_GOOGLE_CALENDAR_URL`, `SIMAI_GOOGLE_GMAIL_URL`
+default to Google's real
 endpoints. E2E points them at a local fake (`backend/tests/support/google_stub.py`). In
 production every one of them must be `https`.

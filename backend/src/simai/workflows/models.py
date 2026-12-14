@@ -48,3 +48,35 @@ class WorkflowRun(Base):
         Index("ix_workflow_runs_run_id", "run_id"),
         Index("ix_workflow_runs_status_expires_at", "status", "expires_at"),
     )
+
+
+class QuoteFollowup(Base):
+    """A sent quote that got no reply, and the follow-up draft SimAI wrote for it.
+
+    One row per sent message (unique), so the same quote is never proposed twice. The
+    draft lives only here: SimAI cannot send mail or create Gmail drafts.
+    """
+
+    __tablename__ = "quote_followups"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    message_id: Mapped[str] = mapped_column(String(64))
+    thread_id: Mapped[str] = mapped_column(String(64))
+    recipient: Mapped[str] = mapped_column(String(320))
+    subject: Mapped[str] = mapped_column(String(300))
+    sent_at: Mapped[datetime]
+    # pending_review | drafted | done | dismissed | replied
+    status: Mapped[str] = mapped_column(String(20))
+    draft_subject: Mapped[str | None] = mapped_column(String(300))
+    draft_body: Mapped[str | None] = mapped_column(String(4000))
+    # model | template (why the draft looks the way it does)
+    draft_source: Mapped[str | None] = mapped_column(String(16))
+    workflow_run_id: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("owner_id", "message_id", name="uq_quote_followups_owner_id_message_id"),
+        Index("ix_quote_followups_owner_id_status", "owner_id", "status"),
+    )

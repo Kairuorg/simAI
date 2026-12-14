@@ -203,12 +203,12 @@ export const en: Messages = {
   "today.setUpBriefing": "Set one up in Automations",
   "integrations.title": "Connections",
   "integrations.intro": "Your assistant only uses accounts you connect, with read-only access.",
-  "integrations.google": "Google Calendar",
-  "integrations.googleHint": "Read-only: event titles, times and locations.",
+  "integrations.google": "Google",
+  "integrations.googleHint": "Read-only. You grant Calendar and Gmail separately.",
   "integrations.notConfigured":
     "No Google OAuth client is configured on the server (SIMAI_GOOGLE_CLIENT_ID / SECRET). Setup: docs/integrations/google.md.",
   "integrations.privacy":
-    "Once connected, SimAI only reads your calendar. Event descriptions and attendees are not fetched. You can disconnect at any time.",
+    "SimAI only asks for read access; it cannot send, change or delete mail. You can disconnect at any time.",
   "integrations.connect": "Connect with Google",
   "integrations.reconnect": "Reconnect",
   "integrations.disconnect": "Disconnect",
@@ -222,13 +222,13 @@ export const en: Messages = {
   "integrations.status.needs_reauth": "Needs reconnecting",
   "integrations.reauthHint":
     "Google access expired or was revoked. For apps in testing mode this happens every 7 days.",
-  "integrations.connected": "Google Calendar connected.",
+  "integrations.connected": "Google connected.",
   "integrations.error.state_invalid": "The connection request is invalid or expired. Try again.",
   "integrations.error.denied": "Permission was not granted on Google.",
   "integrations.error.provider_error": "Google returned an error. Try again.",
   "integrations.error.exchange_failed": "The token exchange with Google failed.",
   "integrations.error.scope_missing":
-    "Calendar permission was not granted. Keep the calendar box ticked when connecting.",
+    "No permission was granted. Keep at least one box ticked on Google's consent screen.",
   "integrations.error.no_refresh_token": "Google did not grant lasting access. Try again.",
   "integrations.error.session": "Your session ended. Sign in and try again.",
   "integrations.error.not_configured": "The Google connection is not set up on the server.",
@@ -358,4 +358,47 @@ export const en: Messages = {
   "proactive.policyNote":
     "The autonomy level only narrows: approval and deny rules apply at every level. Priority notifications do not wait for quiet hours.",
   "proactive.save": "Save",
+  "integrations.capabilities": "Permissions",
+  "integrations.capability.calendar": "Google Calendar",
+  "integrations.capability.calendarHint":
+    "Event titles, times and locations. Descriptions and attendees are not fetched.",
+  "integrations.capability.gmail": "Gmail",
+  "integrations.capability.gmailHint":
+    "For quote follow-up: reads the mail you sent and whether it was answered. Cannot send mail.",
+  "integrations.addCapability": "Add {name} permission",
+  "integrations.removeHint":
+    "To remove only the Gmail permission, disconnect and reconnect with Calendar only.",
+  "nav.followups": "Follow-ups",
+  "notifications.kind.followupDrafts": "Quote follow-up",
+  "workflows.openFollowups": "See the drafts",
+  "automations.kind.followup": "Quote follow-up (Gmail)",
+  "automations.followupHint":
+    "Finds quotes you sent that got no reply and, after your approval, drafts follow-ups. Drafts stay in SimAI; no mail is sent.",
+  "automations.followup.keywords": "Subject keywords",
+  "automations.followup.keywordsHint":
+    "Comma separated. Sent mail with one of these in the subject counts as a quote.",
+  "automations.followup.label": "Gmail label",
+  "automations.followup.labelHint":
+    "Sent mail with this label counts as a quote too (may be empty).",
+  "automations.followup.waitDays": "Business days to wait for a reply",
+  "automations.followup.review":
+    "Ask me before drafting (recommended: no mail text goes to a model before you approve)",
+  "followups.title": "Quote follow-up",
+  "followups.intro":
+    "Drafts for quotes that got no reply. SimAI does not send mail: copy the draft and send it yourself in Gmail.",
+  "followups.showClosed": "Show closed ones",
+  "followups.empty": "No follow-up drafts waiting.",
+  "followups.sentTo": "{recipient} · sent {date}",
+  "followups.status.drafted": "Draft ready",
+  "followups.status.replied": "Answered",
+  "followups.status.done": "Done",
+  "followups.status.dismissed": "Dismissed",
+  "followups.source.model": "Written by the assistant; read it before sending.",
+  "followups.source.template":
+    "Fixed template (the assistant's draft failed the checks or was missing).",
+  "followups.copy": "Copy",
+  "followups.copied": "Copied",
+  "followups.openGmail": "Open in Gmail",
+  "followups.done": "I sent it",
+  "followups.dismiss": "Dismiss",
 };

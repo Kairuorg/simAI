@@ -127,6 +127,26 @@ crash test and E2E use separate worker processes.
 - `web/e2e/workflows.spec.ts`: connect through the (fake) consent flow, a daily briefing
   automation run on the worker shown on Today and in notifications, disconnect.
 
+## Gmail, quote follow-up and e-mail injection tests (Phase 6.2)
+
+- `tests/integration/test_followup.py` (FakeGoogle with synthetic mail): requested scopes
+  are read-only; only unanswered quotes (keyword or label, waited long enough, not
+  answered, owner not written again) reach review; **no body is read and no model call
+  happens before approval**; drafts are validated (an injected link is refused → template),
+  quoted parts never reach the model, nothing is ever written to Gmail; follow-up API;
+  audit order and counts-only details; a later reply marks a draft answered; rejected
+  reviews are not proposed again, expired ones are; no review + non-JSON → templates;
+  missing Gmail permission; invalid params; Gmail API disabled, rate limit, 5xx; token
+  refresh.
+- `tests/integration/test_mail_injection.py`: instructions in a mail (closing the
+  untrusted block, fake `<system>`) taint the run; the injected `sensitive_read` waits
+  for approval; a financial step is denied; a memory candidate is flagged tainted.
+- `tests/security/test_followup_drafts.py`: invented numbers, dates, links and addresses
+  are refused; malformed answers; template content; quote-header stripping; search query
+  building; business days.
+- `web/e2e/workflows.spec.ts`: add the Gmail permission, a follow-up automation, review on
+  the run page, the draft on the Follow-ups page, mark it sent.
+
 The real-account check (owner-approved Google test account, local model, throwaway
 Compose project) is manual and described in `docs/phase-5-report.md`; automated tests
 never call Google.

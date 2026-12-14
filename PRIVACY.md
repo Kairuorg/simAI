@@ -35,6 +35,8 @@ is subject to its terms. SimAI will:
 | Background jobs (ids only) | 7 days after they finish |
 | Events and rule firings (trigger data, e.g. goal titles) | 30 days after processing |
 | Daily briefings: calendar/goal snapshot and the briefing run's transcript | 30 days (the notification follows the notification rules) |
+| Quote follow-ups (quote subject, recipient, draft text) | closed: 30 days; open drafts: 60 days |
+| Quote follow-up runs (the found quotes and, after approval, the selected quote texts) and the drafting run's transcript | 30 days |
 | Google OAuth tokens (encrypted in the vault) | until you disconnect (then also revoked at Google) |
 | Pending OAuth authorizations | 10 minutes |
 | Audit log | 180 days |
@@ -65,6 +67,20 @@ titles are sent to it for the briefing (only if that provider's data-class limit
 `personal` data); with a local model nothing leaves your machine. The audit log stores
 counts and statuses, never titles or your Google e-mail. Setup and limits:
 [docs/integrations/google.md](docs/integrations/google.md).
+
+## Gmail (read-only)
+
+Only when you grant the Gmail permission. SimAI holds `gmail.readonly` and cannot send,
+change or delete mail. Quote follow-up reads the headers (from, to, subject, date,
+labels, snippet) of mail **you sent** that matches your keywords or label, and of the
+messages in those threads, to see whether they were answered. **Bodies of incoming mail
+are not read.** The text of your own quote is read only after you select it on the
+review screen; quoted earlier mail is cut off. With a cloud model, the selected quote
+texts, subjects and recipients are sent to it to draft the follow-ups; with a local
+model nothing leaves your machine. The `mail_search` chat tool sends what it finds
+(headers and snippets) to the chat model. Drafts stay in SimAI until you send them
+yourself. The audit log stores counts and statuses only. Setup and limits:
+[docs/integrations/gmail.md](docs/integrations/gmail.md).
 
 ## Export
 

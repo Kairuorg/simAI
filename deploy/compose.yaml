@@ -80,6 +80,7 @@ services:
       SIMAI_GOOGLE_REVOKE_URL: ${SIMAI_GOOGLE_REVOKE_URL:-https://oauth2.googleapis.com/revoke}
       SIMAI_GOOGLE_USERINFO_URL: ${SIMAI_GOOGLE_USERINFO_URL:-https://openidconnect.googleapis.com/v1/userinfo}
       SIMAI_GOOGLE_CALENDAR_URL: ${SIMAI_GOOGLE_CALENDAR_URL:-https://www.googleapis.com/calendar/v3}
+      SIMAI_GOOGLE_GMAIL_URL: ${SIMAI_GOOGLE_GMAIL_URL:-https://gmail.googleapis.com/gmail/v1}
     volumes:
       - ${SIMAI_MASTER_KEY_PATH:-../data/secrets/master.key}:/run/simai/master.key:ro
     networks: [backend, frontend]

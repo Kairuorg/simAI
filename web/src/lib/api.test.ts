@@ -6,6 +6,8 @@ import {
   dailyCron,
   parseDailyCron,
   isSafeConsentUrl,
+  gmailThreadUrl,
+  parseKeywords,
 } from "./api";
 
 describe("readCsrfToken", () => {
@@ -71,5 +73,25 @@ describe("isSafeConsentUrl", () => {
     expect(isSafeConsentUrl("https://evil.test/auth")).toBe(false);
     expect(isSafeConsentUrl("javascript:alert(1)")).toBe(false);
     expect(isSafeConsentUrl("not a url")).toBe(false);
+  });
+});
+
+describe("quote follow-up helpers", () => {
+  it("links only plain Gmail thread ids", () => {
+    expect(gmailThreadUrl("18c2f0a1b2c3d4e5")).toBe(
+      "https://mail.google.com/mail/u/0/#all/18c2f0a1b2c3d4e5",
+    );
+    expect(gmailThreadUrl("x/../../evil")).toBeNull();
+    expect(gmailThreadUrl("javascript:alert(1)")).toBeNull();
+    expect(gmailThreadUrl("")).toBeNull();
+  });
+
+  it("splits, trims and de-duplicates keywords", () => {
+    expect(parseKeywords(" teklif, fiyat teklifi ,,teklif, quote ")).toEqual([
+      "teklif",
+      "fiyat teklifi",
+      "quote",
+    ]);
+    expect(parseKeywords(Array.from({ length: 12 }, (_, i) => `k${i}`).join(","))).toHaveLength(10);
   });
 });

@@ -63,6 +63,32 @@ tries to close the block and open a `<system>` tag.
 - Automation rules carry workflow `params`. Their size is bounded in the rule; their
   content is validated by the workflow's own params model at the API.
 
+### Gmail and quote follow-up (6.2)
+- **One Google grant, capabilities chosen by the owner.** `connect` takes
+  `capabilities: ["calendar", "gmail"]`; scopes are requested with
+  `include_granted_scopes=true`. A grant with none of the requested capabilities is
+  revoked (`scope_missing`); a partial grant is kept. Each adapter checks its own scope
+  and raises `CapabilityMissingError` ("add permission", not "reconnect"). Refreshed
+  scopes are written back, so a permission withdrawn at Google is noticed.
+- **`gmail.readonly` only.** No send, modify, label or draft scope; no code path writes
+  to Gmail (the fake fails any non-GET request in tests). Drafts live in
+  `quote_followups` and the owner sends them personally. Gmail drafts were rejected: they
+  need `gmail.compose`, which can also send.
+- **Minimal reads.** Metadata (`fields=`) for search and threads; the body only of the
+  owner's own selected quotes, after review, `text/plain` only, cut at the first quote
+  header. Incoming bodies are never read for follow-up.
+- **Review before the model.** `require_review` is on by default: no mail text reaches a
+  model or the budget before the owner selects quotes. Rejected reviews dismiss the
+  quotes; expired ones release them.
+- **Code checks every draft.** The model's JSON is refused per draft when it contains
+  a number, link or e-mail address (other than the recipient's) that is not in the
+  quote, an unknown ref, or is too long. A refused draft gets a fixed template. Rule of
+  thumb: the model may phrase, never add facts.
+- **One follow-up per thread**, proposed once (`uq_quote_followups_owner_id_message_id`
+  plus a thread check). A later message by anyone in the thread means "answered" or
+  "already followed up". Auto-replies count as answers (known limit).
+- Retention: closed 30 days, open 60 days. Audit details are counts and statuses.
+
 ### Model gateway: small answers
 Requests that asked for fewer than `MIN_OUTPUT_TOKENS` (1,024) output tokens were always
 skipped as "over budget" on paid models. The minimum is now the smaller of the two.

@@ -5,15 +5,28 @@ import { Button } from "@/components/ui/button";
 import { Card, ErrorText, Field, Input, Select } from "@/components/ui/field";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/tr";
-import { api, ApiError, dailyCron, parseDailyCron, type Automation } from "@/lib/api";
+import {
+  api,
+  ApiError,
+  dailyCron,
+  parseDailyCron,
+  parseKeywords,
+  type Automation,
+} from "@/lib/api";
 
-type ActionKind = Automation["action"]["kind"];
+type Choice = "agent_run" | "workflow" | "followup" | "notify";
 
-const KIND_LABEL: Record<ActionKind, MessageKey> = {
+const KIND_LABEL: Record<Choice, MessageKey> = {
   agent_run: "automations.kind.agent_run",
   workflow: "automations.kind.workflow",
+  followup: "automations.kind.followup",
   notify: "automations.kind.notify",
 };
+
+function choiceOf(action: Automation["action"]): Choice {
+  if (action.kind === "workflow" && action.workflow === "quote_followup") return "followup";
+  return action.kind;
+}
 
 const REASONS: Record<string, MessageKey> = {
   ok: "automations.reason.ok",
@@ -73,7 +86,7 @@ function AutomationRow({ a }: { a: Automation }) {
         new Date(a.schedule.next_run_at),
       )
     : null;
-  const what = t(KIND_LABEL[a.action.kind]);
+  const what = t(KIND_LABEL[choiceOf(a.action)]);
   return (
     <li className="space-y-2 py-4" aria-label={a.name}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -128,8 +141,12 @@ function NewAutomation() {
   const [name, setName] = useState("");
   const [time, setTime] = useState("07:30");
   const [weekdays, setWeekdays] = useState(false);
-  const [kind, setKind] = useState<ActionKind>("agent_run");
+  const [kind, setKind] = useState<Choice>("agent_run");
   const [text, setText] = useState("");
+  const [keywords, setKeywords] = useState("teklif, fiyat teklifi, quote, proposal");
+  const [label, setLabel] = useState("Teklif");
+  const [waitDays, setWaitDays] = useState(3);
+  const [review, setReview] = useState(true);
   const create = useMutation({
     mutationFn: api.createAutomation,
     onSuccess: async () => {
@@ -148,7 +165,19 @@ function NewAutomation() {
           ? { kind: "agent_run", prompt: text, title: name }
           : kind === "workflow"
             ? { kind: "workflow", workflow: "daily_briefing", title: name }
-            : { kind: "notify", title: name, body: text },
+            : kind === "followup"
+              ? {
+                  kind: "workflow",
+                  workflow: "quote_followup",
+                  title: name,
+                  params: {
+                    keywords: parseKeywords(keywords),
+                    label: label.trim(),
+                    wait_days: waitDays,
+                    require_review: review,
+                  },
+                }
+              : { kind: "notify", title: name, body: text },
     });
   };
   const error =
@@ -195,15 +224,69 @@ function NewAutomation() {
           <Select
             id="auto-kind"
             value={kind}
-            onChange={(e) => setKind(e.target.value as ActionKind)}
+            onChange={(e) => {
+              const next = e.target.value as Choice;
+              setKind(next);
+              if (next === "followup") setWeekdays(true);
+            }}
           >
             <option value="agent_run">{t("automations.kind.agent_run")}</option>
             <option value="workflow">{t("automations.kind.workflow")}</option>
+            <option value="followup">{t("automations.kind.followup")}</option>
             <option value="notify">{t("automations.kind.notify")}</option>
           </Select>
         </Field>
         {kind === "workflow" ? (
           <p className="text-xs text-muted">{t("automations.workflowHint")}</p>
+        ) : kind === "followup" ? (
+          <div className="space-y-4">
+            <p className="text-xs text-muted">{t("automations.followupHint")}</p>
+            <Field
+              label={t("automations.followup.keywords")}
+              hint={t("automations.followup.keywordsHint")}
+              htmlFor="auto-keywords"
+            >
+              <Input
+                id="auto-keywords"
+                value={keywords}
+                maxLength={400}
+                onChange={(e) => setKeywords(e.target.value)}
+              />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label={t("automations.followup.label")}
+                hint={t("automations.followup.labelHint")}
+                htmlFor="auto-label"
+              >
+                <Input
+                  id="auto-label"
+                  value={label}
+                  maxLength={40}
+                  onChange={(e) => setLabel(e.target.value)}
+                />
+              </Field>
+              <Field label={t("automations.followup.waitDays")} htmlFor="auto-wait">
+                <Input
+                  id="auto-wait"
+                  type="number"
+                  min={0}
+                  max={30}
+                  value={waitDays}
+                  onChange={(e) => setWaitDays(Number(e.target.value))}
+                />
+              </Field>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={review}
+                onChange={(e) => setReview(e.target.checked)}
+              />
+              <span>{t("automations.followup.review")}</span>
+            </label>
+          </div>
         ) : (
           <Field
             label={kind === "agent_run" ? t("automations.prompt") : t("automations.message")}

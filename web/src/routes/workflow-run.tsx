@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -111,6 +112,11 @@ export function WorkflowRunPage({ id }: { id: string }) {
               <p className="text-sm">
                 {t("workflows.approvedCount", { count: String(run.approval.selected.length) })}
               </p>
+            ) : null}
+            {run.workflow === "quote_followup" && run.status === "completed" ? (
+              <Link to="/followups" className="text-sm text-accent underline">
+                {t("workflows.openFollowups")}
+              </Link>
             ) : null}
           </div>
         </Card>
