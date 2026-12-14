@@ -13,6 +13,7 @@ from simai.goals import service as goals
 from simai.notify import service as notify
 from simai.proactive import service as automations
 from simai.profile import service as profiles
+from simai.runtime import Runtime
 
 router = APIRouter(prefix="/api", tags=["proactive"])
 
@@ -42,6 +43,16 @@ class AutomationPatch(BaseModel):
     enabled: bool | None = None
 
 
+def _check_workflow(runtime: Runtime, action: dict[str, Any] | None) -> None:
+    """Workflow params are owned by the workflows module: validate them there."""
+    if not action or action.get("kind") != "workflow":
+        return
+    try:
+        runtime.workflows.validate_params(str(action.get("workflow")), action.get("params"))
+    except ValueError as exc:
+        raise api_error(422, "invalid_input", "Invalid workflow parameters") from exc
+
+
 def _automation_error(exc: Exception) -> Exception:
     if isinstance(exc, automations.AutomationNotFoundError):
         return api_error(404, "not_found", "Automation not found")
@@ -57,7 +68,10 @@ async def list_automations(current: SessionDep, db: DbDep) -> list[dict[str, Any
 
 
 @router.post("/automations", status_code=status.HTTP_201_CREATED)
-async def create_automation(body: AutomationIn, current: SessionDep, db: DbDep) -> dict[str, Any]:
+async def create_automation(
+    body: AutomationIn, current: SessionDep, db: DbDep, runtime: RuntimeDep
+) -> dict[str, Any]:
+    _check_workflow(runtime, body.action)
     try:
         rule, schedule = await automations.create(
             db,
@@ -88,8 +102,9 @@ async def create_automation(body: AutomationIn, current: SessionDep, db: DbDep) 
 
 @router.patch("/automations/{rule_id}")
 async def update_automation(
-    rule_id: uuid.UUID, body: AutomationPatch, current: SessionDep, db: DbDep
+    rule_id: uuid.UUID, body: AutomationPatch, current: SessionDep, db: DbDep, runtime: RuntimeDep
 ) -> dict[str, Any]:
+    _check_workflow(runtime, body.action)
     try:
         rule, schedule = await automations.update(
             db, current.user.id, rule_id, **body.model_dump(exclude_unset=True)

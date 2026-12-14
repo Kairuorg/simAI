@@ -286,6 +286,30 @@ export interface Briefing {
   created_at: string;
 }
 
+export type WorkflowName = "daily_briefing" | "quote_followup";
+
+export interface WorkflowRunView {
+  id: string;
+  workflow: WorkflowName | string;
+  status:
+    | "running"
+    | "awaiting_model"
+    | "awaiting_approval"
+    | "completed"
+    | "cancelled"
+    | "expired"
+    | "failed";
+  created_at: string;
+  finished_at: string | null;
+  expires_at: string | null;
+  approval: {
+    step: string;
+    items: { ref: string; label: string }[];
+    approved: boolean | null;
+    selected: string[];
+  } | null;
+}
+
 export interface Automation {
   id: string;
   name: string;
@@ -353,6 +377,7 @@ const auto = (id: string, rest = "") => `/api/automations/${encodeURIComponent(i
 const goal = (id: string) => `/api/goals/${encodeURIComponent(id)}`;
 const note = (id: string, rest = "") => `/api/notifications/${encodeURIComponent(id)}${rest}`;
 const integ = (id: string, rest = "") => `/api/integrations/${encodeURIComponent(id)}${rest}`;
+const wfRun = (id: string, rest = "") => `/api/workflow-runs/${encodeURIComponent(id)}${rest}`;
 
 export const api = {
   setupStatus: () => apiFetch<{ setup_required: boolean }>("/api/setup/status"),
@@ -490,6 +515,13 @@ export const api = {
     apiFetch<IntegrationConnection>(integ(id, "/check"), { method: "POST" }),
   disconnectIntegration: (id: string) => apiFetch<undefined>(integ(id), { method: "DELETE" }),
   latestBriefing: () => apiFetch<{ briefing: Briefing | null }>("/api/briefings/latest"),
+  waitingWorkflows: () => apiFetch<WorkflowRunView[]>("/api/workflow-runs/waiting"),
+  workflowRun: (id: string) => apiFetch<WorkflowRunView>(wfRun(id)),
+  decideWorkflow: (id: string, approve: boolean, selected: string[]) =>
+    apiFetch<WorkflowRunView>(wfRun(id, "/decision"), {
+      method: "POST",
+      ...json({ approve, selected }),
+    }),
 };
 
 /** Only an https Google consent page (or a local fake in dev/E2E) may be opened. */

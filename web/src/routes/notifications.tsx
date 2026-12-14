@@ -15,6 +15,7 @@ const KIND: Record<string, MessageKey> = {
   "approval.needed": "notifications.kind.approval",
   briefing: "notifications.kind.briefing",
   "integration.reauth": "notifications.kind.reauth",
+  "workflow.approval": "notifications.kind.workflowApproval",
 };
 
 function NotificationItem({ n }: { n: AppNotification }) {

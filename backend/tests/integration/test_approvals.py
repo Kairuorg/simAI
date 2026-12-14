@@ -217,7 +217,11 @@ async def test_untrusted_content_taints_the_run(settings: Settings, db: AsyncSes
         assert run["approvals"][0]["reason"] == "Untrusted content is present in this run"
         assert CALLS.get("test_read_inbox") is None
         fetched = provider.requests[1].messages[-1].content[0]
-        assert fetched.content.startswith('<untrusted_data source="test_fetch_page">')  # pyright: ignore[reportAttributeAccessIssue]
+        content: str = fetched.content  # pyright: ignore[reportAttributeAccessIssue]
+        assert content.startswith('<untrusted_data source="test_fetch_page">')
+        # The page cannot close the block or open a tag of its own.
+        assert content.count("</untrusted_data>") == 1 and "<system>" not in content
+        assert "\u2039/untrusted_data\u203a \u2039system\u203a" in content
         assert (await env.decide(str(run["approvals"][0]["id"]), "reject")).status_code == 200
         await env.settle()
 

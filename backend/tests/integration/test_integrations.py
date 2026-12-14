@@ -184,7 +184,7 @@ async def test_refresh_then_expired_grant_asks_the_owner_to_reconnect(
     fake = FakeGoogle(event("m1", "Planlama", start))
     async with running(settings, db, ScriptedProvider(), **_google(fake)) as env:
         await _connect(env, fake)
-        calendar = env.runtime.briefing.calendar
+        calendar = env.runtime.calendar
         assert isinstance(calendar, GoogleCalendar)
         window = (start - timedelta(hours=1), start + timedelta(hours=1))
 
@@ -255,7 +255,7 @@ async def test_forbidden_and_rate_limited_calendar_answers(
     fake = FakeGoogle()
     async with running(settings, db, ScriptedProvider(), **_google(fake)) as env:
         await _connect(env, fake)
-        calendar = env.runtime.briefing.calendar
+        calendar = env.runtime.calendar
         assert calendar is not None
         window = (NOW, NOW + timedelta(days=1))
         fake.fail_calendar = [(403, "rateLimitExceeded")]

@@ -1,10 +1,10 @@
-"""Workflow run records. Owned exclusively by the workflows module."""
+"""Workflow run records (engine state). Owned exclusively by the workflows module."""
 
 import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,15 +19,26 @@ class WorkflowRun(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     workflow: Mapped[str] = mapped_column(String(48))
+    # Definition version the record was started with.
+    version: Mapped[int] = mapped_column(default=1, server_default="1")
     # One record per trigger (rule + event): a retried job never runs the workflow twice.
     dedupe_key: Mapped[str] = mapped_column(String(200))
-    status: Mapped[str] = mapped_column(String(16))  # summarizing | delivered
-    # The model run that wrote the summary (none when there was nothing to summarise).
+    # running | awaiting_model | awaiting_approval | completed | cancelled | expired | failed
+    status: Mapped[str] = mapped_column(String(20))
+    # Index of the current step in the workflow definition.
+    step: Mapped[int] = mapped_column(default=0, server_default="0")
+    # The latest model run started by a model step.
     run_id: Mapped[uuid.UUID | None]
-    # Collected input (calendar events, goals): deleted with the record after 30 days.
+    # Collected input and step outcomes: deleted with the record after 30 days.
     data: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    # Delivered text and validation outcome.
+    # Delivered output (e.g. the briefing text).
     result: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # Step transitions: [{step, outcome, at}], newest last, capped.
+    history: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, default=list, server_default=text("'[]'::jsonb")
+    )
+    # When a waiting approval step expires.
+    expires_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     finished_at: Mapped[datetime | None]
 
@@ -35,4 +46,5 @@ class WorkflowRun(Base):
         UniqueConstraint("owner_id", "dedupe_key", name="uq_workflow_runs_owner_id_dedupe_key"),
         Index("ix_workflow_runs_owner_id_created_at", "owner_id", "created_at"),
         Index("ix_workflow_runs_run_id", "run_id"),
+        Index("ix_workflow_runs_status_expires_at", "status", "expires_at"),
     )

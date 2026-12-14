@@ -167,8 +167,10 @@ class ModelGateway:
         max_tokens = min(request.max_tokens or info.default_max_tokens, info.max_output_tokens)
         if cost_cap is not None and not info.is_free:
             remaining = cost_cap - info.input_cost(estimate_input_tokens(request))
+            # A run that asked for a small answer needs no more than it asked for.
+            floor = min(MIN_OUTPUT_TOKENS, max_tokens)
             max_tokens = min(max_tokens, info.affordable_output_tokens(remaining))
-            if max_tokens < MIN_OUTPUT_TOKENS:
+            if max_tokens < floor:
                 return "budget", None, None
         return (
             None,

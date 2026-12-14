@@ -41,8 +41,8 @@ from simai.tools.registry import ToolRegistry
 from simai.tools.spec import Tool
 from simai.vault.keyring import Keyring
 from simai.vault.service import VaultService
-from simai.workflows.briefing import RUN_KIND as BRIEFING_RUN
-from simai.workflows.briefing import Briefing
+from simai.workflows.briefing import briefing_workflow
+from simai.workflows.engine import WorkflowEngine
 
 BUILTIN_TOOLS: tuple[Tool, ...] = (TIME_NOW, *NOTE_TOOLS, *GOAL_TOOLS)
 
@@ -113,8 +113,9 @@ class Runtime:
     context: ContextEngine
     proactive: Proactive
     integrations: Integrations
-    briefing: Briefing
+    workflows: WorkflowEngine
     providers: dict[str, ChatProvider] = field(default_factory=dict[str, ChatProvider])
+    calendar: CalendarProvider | None = None
 
     def route_for(self, chat_model: str | None) -> list[str]:
         return [chat_model or self.settings.default_chat_model, *self.settings.fallback_model_ids]
@@ -203,8 +204,9 @@ def build_runtime(
         context,
         proactive=None,  # pyright: ignore[reportArgumentType] - set below
         integrations=integrations,
-        briefing=None,  # pyright: ignore[reportArgumentType] - set below
+        workflows=None,  # pyright: ignore[reportArgumentType] - set below
         providers=providers,
+        calendar=calendar,
     )
 
     def run_settings(chat_model: str | None) -> RunSettings:
@@ -226,8 +228,15 @@ def build_runtime(
     runtime.proactive = proactive
     harness.hooks[PROACTIVE_RUN] = proactive.on_run_finished
     harness.pause_hooks[PROACTIVE_RUN] = proactive.on_run_paused
-    runtime.briefing = Briefing(sessionmaker, harness, context, run_settings, calendar)
-    harness.hooks[BRIEFING_RUN] = runtime.briefing.on_run_finished
+    runtime.workflows = WorkflowEngine(
+        sessionmaker,
+        harness,
+        context,
+        run_settings,
+        [briefing_workflow(sessionmaker, calendar)],
+    )
+    for kind in runtime.workflows.run_kinds:
+        harness.hooks[kind] = runtime.workflows.on_run_finished
     return runtime
 
 

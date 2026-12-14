@@ -137,7 +137,7 @@ async def test_daily_briefing_full_chain_with_complete_audit_trail(
         assert "Secret agenda" not in prompt and "colleague@example.com" not in prompt
 
         (record,) = await _records(db)
-        assert record.status == "delivered"
+        assert record.status == "completed"
         assert record.result["summary"] == "model" and record.result["reason"] == "ok"
         run = await env.run(str(record.run_id))
         assert run["kind"] == "briefing" and run["status"] == "completed"
@@ -263,7 +263,7 @@ async def test_retried_job_runs_once_and_old_briefings_are_purged(
         run_id = record.run_id
         job = (await db.execute(select(Job).where(Job.kind == "workflow.run"))).scalar_one()
         # A worker crash after the commit: the job runs again and must do nothing.
-        await env.runtime.briefing.handle_job(job)
+        await env.runtime.workflows.handle_start(job)
         await env.settle()
         assert len(await _records(db)) == 1
         assert len(await _briefings(db)) == 1
@@ -274,7 +274,7 @@ async def test_retried_job_runs_once_and_old_briefings_are_purged(
             update(WorkflowRun).values(created_at=datetime.now(UTC) - timedelta(days=31))
         )
         await db.commit()
-        assert await env.runtime.briefing.purge(db) == 1
+        assert await env.runtime.workflows.purge(db) == 1
         await db.commit()
         assert (await db.execute(select(func.count()).select_from(WorkflowRun))).scalar_one() == 0
         run = await db.get(Run, run_id)

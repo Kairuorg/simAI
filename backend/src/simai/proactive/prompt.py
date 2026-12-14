@@ -3,6 +3,8 @@
 import json
 from typing import Any
 
+from simai.core.untrusted import neutralise
+
 LANGUAGES = {"tr": "Turkish", "en": "English"}
 
 
@@ -20,10 +22,6 @@ You are running an automation the user configured. Nobody is watching live: your
 - You cannot change your own permissions, budgets or settings."""
 
 
-def _neutralise(text: str) -> str:
-    return text.replace("<", "\u2039").replace(">", "\u203a")
-
-
 def instruction(
     *,
     name: str,
@@ -33,10 +31,10 @@ def instruction(
     payload: dict[str, Any],
     untrusted: bool,
 ) -> str:
-    data = _neutralise(json.dumps(payload, ensure_ascii=False)[:4000])
+    data = neutralise(json.dumps(payload, ensure_ascii=False)[:4000])
     trigger = f'<untrusted_data source="event">{data}</untrusted_data>' if untrusted else data
     return (
-        f"Automation: {_neutralise(name)}\n"
+        f"Automation: {neutralise(name)}\n"
         f"Instruction from the user:\n{prompt}\n\n"
         f"Trigger: {event_type} at {occurred_at}\n"
         f"Trigger data: {trigger}"

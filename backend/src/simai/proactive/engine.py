@@ -317,6 +317,7 @@ class Proactive:
                 "event_id": str(event.id),
                 "occurred_at": event.occurred_at.isoformat(),
                 "title": action.title or rule.name,
+                "params": action.params,
             },
             owner_id=rule.owner_id,
             dedupe_key=f"workflow:rule:{rule.id}:event:{event.id}",

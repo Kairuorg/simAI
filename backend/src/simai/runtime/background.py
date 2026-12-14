@@ -24,6 +24,7 @@ from simai.notify import service as notify
 from simai.proactive import engine as proactive_engine
 from simai.runtime import Runtime, build_runtime
 from simai.vault.keyring import Keyring
+from simai.workflows import engine as workflow_engine
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,8 @@ class Background:
         handlers: dict[str, Handler] = {
             harness_engine.JOB_KIND: runtime.harness.handle_job,
             proactive_engine.JOB_KIND: runtime.proactive.handle_job,
-            proactive_engine.WORKFLOW_JOB_KIND: runtime.briefing.handle_job,
+            workflow_engine.START_JOB: runtime.workflows.handle_start,
+            workflow_engine.STEP_JOB: runtime.workflows.handle_step,
         }
         handlers.update(extra_handlers or {})
         self.worker = Worker(
@@ -105,6 +107,7 @@ class Background:
         await _guarded(self._memory_backfill)
         await _guarded(self._memory_retention)
         await _guarded(runtime.integrations.health_check)
+        await _guarded(runtime.workflows.expire)
         await _guarded(self._purge)
 
     async def _memory_backfill(self) -> None:
@@ -123,7 +126,7 @@ class Background:
             await jobs.purge(db, JOB_RETENTION)
             await notify.purge(db)
             await self.runtime.proactive.purge(db)
-            await self.runtime.briefing.purge(db)
+            await self.runtime.workflows.purge(db)
             await self.runtime.integrations.purge_states(db)
             await db.commit()
 

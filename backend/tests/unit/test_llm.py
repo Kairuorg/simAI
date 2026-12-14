@@ -418,3 +418,16 @@ def test_reasoning_off_is_sent_only_to_models_that_support_it() -> None:
     assert "reasoning_effort" not in build_body(prepared(request, "openai_compat:qwen3.5:4b"))
     assert "reasoning_effort" not in build_body(prepared(off, "openai_compat:llama3.2:1b"))
     assert prepared(off, "anthropic:claude-opus-5-5").reasoning_off is False
+
+
+def test_small_answers_are_not_skipped_as_over_budget() -> None:
+    """A request asking for fewer than MIN_OUTPUT_TOKENS needs only what it asked for."""
+    gateway = ModelGateway(
+        CATALOG, {"anthropic": cast(ChatProvider, object())}, {"anthropic": DataClass.PERSONAL}
+    )
+    small = ChatRequest(system="s", messages=[ChatMessage.user_text("hi")], max_tokens=512)
+    reason, _, prepared = gateway._prepare(small, "anthropic:claude-opus-5-5", Decimal("0.50"))  # pyright: ignore[reportPrivateUsage]
+    assert reason is None and prepared is not None and prepared.max_tokens == 512
+    # With almost nothing left, even a small answer is skipped.
+    reason, _, _ = gateway._prepare(small, "anthropic:claude-opus-5-5", Decimal("0.0001"))  # pyright: ignore[reportPrivateUsage]
+    assert reason == "budget"

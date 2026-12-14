@@ -13,6 +13,7 @@ import { ChatPage } from "@/routes/chat";
 import { AutomationsPage } from "@/routes/automations";
 import { GoalsPage } from "@/routes/goals";
 import { IntegrationsPage, type IntegrationsSearch } from "@/routes/integrations";
+import { WorkflowRunPage } from "@/routes/workflow-run";
 import { MemoryPage } from "@/routes/memory";
 import { NotificationsPage } from "@/routes/notifications";
 import { TodayPage } from "@/routes/today";
@@ -123,6 +124,16 @@ const integrationsRoute = createRoute({
   },
 });
 
+const workflowRunRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/workflows/$id",
+  beforeLoad: requireUser,
+  component: function WorkflowRunRouteComponent() {
+    const { id } = workflowRunRoute.useParams();
+    return <WorkflowRunPage id={id} />;
+  },
+});
+
 const notificationsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/notifications",
@@ -159,6 +170,7 @@ export function buildRouter(queryClient: QueryClient) {
       automationsRoute,
       notificationsRoute,
       integrationsRoute,
+      workflowRunRoute,
       activityRoute,
       loginRoute,
       setupRoute,

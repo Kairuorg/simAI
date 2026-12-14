@@ -21,6 +21,7 @@ from simai.api.routes import auth as auth_routes
 from simai.api.routes import chat as chat_routes
 from simai.api.routes import integrations as integration_routes
 from simai.api.routes import proactive as proactive_routes
+from simai.api.routes import workflows as workflow_routes
 from simai.auth import service as auth
 from simai.core.config import Environment, Settings, get_settings
 from simai.core.db import create_engine, create_sessionmaker
@@ -165,6 +166,7 @@ def create_app(
         memory,
         proactive_routes,
         integration_routes,
+        workflow_routes,
     ):
         app.include_router(module.router)
 

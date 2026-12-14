@@ -21,3 +21,4 @@ Status values: Proposed, Accepted, Superseded. All Phase 0 ADRs were **accepted*
 | 0013 | Memory, retrieval and context for Phase 3 (folded FTS, exact vector scan, context injection) | Accepted |
 | 0014 | Jobs, worker, scheduler and the proactive engine for Phase 4 (leases, crash resume, Postgres SSE, rules, autonomy) | Accepted |
 | 0015 | OAuth integrations, Google Calendar read-only and the daily briefing for Phase 5 (PKCE, vault tokens, validated summary, reasoning control) | Accepted |
+| 0016 | MVP-β (Phase 6): workflow engine, Gmail read-only, quote follow-up, Web Push, RSS, remote MCP; untrusted-data boundary fix | Accepted |

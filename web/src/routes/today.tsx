@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/field";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/tr";
 import { api } from "@/lib/api";
+import { WORKFLOW_LABEL } from "@/routes/workflow-run";
 
 const STATUS: { label: MessageKey; ready: boolean }[] = [
   { label: "today.status.auth", ready: true },
@@ -23,6 +24,10 @@ export function TodayPage() {
     queryFn: api.latestBriefing,
   });
   const briefing = latest.briefing;
+  const { data: waiting } = useSuspenseQuery({
+    queryKey: ["workflow-run", "waiting"],
+    queryFn: api.waitingWorkflows,
+  });
 
   return (
     <AppShell>
@@ -50,6 +55,38 @@ export function TodayPage() {
             </p>
           )}
         </Card>
+        {waiting.length > 0 ? (
+          <Card>
+            <section aria-labelledby="waiting-title" className="space-y-2">
+              <h2
+                id="waiting-title"
+                className="text-sm font-semibold uppercase tracking-wide text-muted"
+              >
+                {t("today.waiting")}
+              </h2>
+              <ul className="space-y-1 text-sm" data-testid="waiting-workflows">
+                {waiting.map((run) => {
+                  const name = WORKFLOW_LABEL[run.workflow];
+                  return (
+                    <li key={run.id}>
+                      <Link
+                        to="/workflows/$id"
+                        params={{ id: run.id }}
+                        className="text-accent underline"
+                      >
+                        {name ? t(name) : run.workflow}
+                      </Link>{" "}
+                      ·{" "}
+                      {t("today.waitingItems", {
+                        count: String(run.approval?.items.length ?? 0),
+                      })}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </Card>
+        ) : null}
         <Card>
           <section aria-labelledby="briefing-title" className="space-y-2">
             <h2

@@ -26,6 +26,7 @@ from simai.integrations.errors import (
 )
 from simai.integrations.google import PROVIDER as GOOGLE
 from simai.integrations.service import integration_out
+from simai.workflows.briefing import WORKFLOW as BRIEFING
 
 router = APIRouter(prefix="/api", tags=["integrations"])
 PROVIDERS = (GOOGLE,)
@@ -132,7 +133,7 @@ async def disconnect(
 
 @router.get("/briefings/latest")
 async def latest_briefing(current: SessionDep, db: DbDep, runtime: RuntimeDep) -> dict[str, Any]:
-    record = await runtime.briefing.latest(db, current.user.id)
+    record = await runtime.workflows.latest(db, current.user.id, BRIEFING)
     if record is None:
         return {"briefing": None}
     return {

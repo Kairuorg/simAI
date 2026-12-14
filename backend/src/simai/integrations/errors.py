@@ -17,6 +17,14 @@ class ReauthRequiredError(IntegrationError):
     """The grant expired or was revoked: the owner must connect again."""
 
 
+class CapabilityMissingError(IntegrationError):
+    """The connection lacks this capability's scope (e.g. Gmail was not granted).
+
+    Unlike ``ReauthRequiredError`` the grant itself is fine: the owner may add the
+    capability by connecting again with it selected.
+    """
+
+
 class IntegrationUnavailableError(IntegrationError):
     """A transient failure (network, provider error). Retrying later may work."""
 

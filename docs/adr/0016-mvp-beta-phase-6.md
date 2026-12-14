@@ -1,0 +1,73 @@
+# ADR-0016: Workflow engine, Gmail, quote follow-up, Web Push, RSS and remote MCP (Phase 6)
+
+Status: Accepted (2026-12-14; owner decisions recorded below). Sections are added as each
+part of Phase 6 lands.
+
+## Context
+MVP-β adds the second real integration (Gmail, read-only), a second workflow (quote
+follow-up, drafts only), delivery outside the app (Web Push), and two sources of
+third-party content (RSS feeds, remote MCP tools). Every one of these brings untrusted
+text into prompts, so the untrusted-data boundary has to be exact.
+
+Owner decisions (2026-12-14):
+1. Gmail through the **Gmail API** with the owner's own OAuth client in *Testing* mode.
+   Google's restricted-scope page lists personal use and apps in Testing among the
+   exceptions to verification, so no verification and no CASA assessment. IMAP with an
+   app password was rejected (full mailbox access, including delete and send).
+2. A sent e-mail counts as a quote when its subject contains a configured keyword **or**
+   it carries the configured label (default "Teklif").
+3. Remote MCP servers: no auth or a static bearer token (stored in the vault). MCP OAuth
+   (discovery, client registration) is deferred.
+
+## Decision
+
+### Untrusted data boundary (security fix)
+The tool executor wrapped untrusted tool output in `<untrusted_data>` without
+neutralising `<`/`>`, so output containing `</untrusted_data>` could end the block.
+`core/untrusted.py` now provides `neutralise` and `wrap_untrusted`. Every place that puts
+third-party text into a prompt uses them (tool output after truncation, memory context,
+automation trigger data, briefing calendar data). Regression tests cover a page that
+tries to close the block and open a `<system>` tag.
+
+### Workflow engine (`workflows/engine.py`)
+- Workflows are **code-defined** `WorkflowDefinition`s: a name, a version, a pydantic
+  params model and a fixed tuple of steps. There is no user-editable DSL (a
+  natural-language workflow builder remains Phase 10).
+- Step kinds:
+  - `Collect` (network I/O, its own `workflow.step` job, outside transactions);
+  - `Condition` (false ends the run or jumps forward only);
+  - `Approval` (owner review with item selection; 48 h expiry);
+  - `ModelStep` (a tool-less harness run; code validates the answer, a reason is
+    stored either way);
+  - `Act` (deterministic, inside the transaction).
+- State lives in `workflow_runs`: `step`, `status`, `data` (collected data and step
+  outcomes), `history` (capped) and `expires_at`. Statuses: `running`,
+  `awaiting_model`, `awaiting_approval`, `completed`, `cancelled`, `expired`, `failed`.
+- **Idempotency:** every transition happens with the record locked (`FOR UPDATE`) and
+  checks that the record is still at the expected step and status. Retried start or
+  step jobs, duplicate completion hooks and repeated decisions change nothing.
+- Steps that need no network run **inline** in the same transaction as the step
+  before them. This keeps the audit trail in causal order and saves job round trips.
+- **Approval decisions:** `POST /api/workflow-runs/{id}/decision` (session + CSRF).
+  - Single use. The selection must be a non-empty subset of the offered items.
+  - After the deadline a decision is refused and the run expires; maintenance also
+    closes unanswered approvals.
+  - A definition may release reserved items when a run is cancelled or expires
+    (`on_closed`).
+- Audit actions: `workflow.started`, `workflow.approval_requested`,
+  `workflow.approval_decided`, `workflow.approval_expired`, `workflow.completed`.
+  Collect steps add their own entries (counts only).
+- The daily briefing is now the definition `collect → summarize → deliver`. Behaviour
+  and audit trail are unchanged. Migration 0006 maps Phase 5 records: `delivered` →
+  `completed`, `summarizing` → `awaiting_model`.
+- Automation rules carry workflow `params`. Their size is bounded in the rule; their
+  content is validated by the workflow's own params model at the API.
+
+### Model gateway: small answers
+Requests that asked for fewer than `MIN_OUTPUT_TOKENS` (1,024) output tokens were always
+skipped as "over budget" on paid models. The minimum is now the smaller of the two.
+
+## Consequences
+- New workflows are code changes with tests, not configuration. That is deliberate
+  for the MVP: deterministic logic stays in code and every step is reviewed.
+- The engine has no parallel branches and no loops. Conditions jump forward only.

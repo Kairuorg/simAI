@@ -54,12 +54,22 @@ class AgentRunAction(_Strict):
     title: str | None = Field(default=None, max_length=200)
 
 
+WorkflowParam = str | int | bool | list[str]
+
+
 class WorkflowAction(_Strict):
-    """A workflow implemented in code (e.g. the daily briefing), run by the worker."""
+    """A workflow implemented in code (e.g. the daily briefing), run by the worker.
+
+    ``params`` are checked against the workflow's own parameter model by the API (the
+    workflows module owns them); here only their size is bounded.
+    """
 
     kind: Literal["workflow"]
-    workflow: Literal["daily_briefing"]
+    workflow: Literal["daily_briefing", "quote_followup"]
     title: str | None = Field(default=None, max_length=200)
+    params: dict[str, WorkflowParam] = Field(
+        default_factory=dict[str, WorkflowParam], max_length=10
+    )
 
 
 AnyAction = NotifyAction | AgentRunAction | WorkflowAction
