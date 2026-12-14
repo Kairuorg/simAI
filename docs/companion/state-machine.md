@@ -98,10 +98,15 @@ Each state maps to a small set of expression primitives, the same for every skin
 | `eyes` | open, wide, up, down, scan, happy, flat, closed |
 | `indicator` | orbit-slow, orbit-fast, orbit-search, trace, hold, pulse, ripple, dashed, dashed-spin, broken, off |
 | `tone` | accent, approval, ok, error, off |
-| `motion` | breathe, slow, nudge, hop, shake, still |
+| `motion` | breathe, slow, nudge, hop, shake, still (playful: also tilt, dance, squash-and-stretch hop) |
+| `mouth` (playful) | smile, grin, o, side, tongue, wavy, flat, sleep |
+| `brows` (playful) | neutral, up, down, worried, quirk, hidden |
+| `cheeks`, `fx` (playful) | cheeks on/off; fx: thought dots, question mark, exclamation, sweat drop, z z |
 
 Skins (concepts A/B/C in [concepts/index.html](concepts/index.html)) implement the
-primitives. Rendering stops (no animation frame loop) in `idle` after 30 s, in
+primitives. A **playfulness** preference (`calm` / `playful`) adds the face layer
+(mouth, brows, cheeks, effects) and livelier motion; the state and its meaning never
+change, only the expression. Rendering stops (no animation frame loop) in `idle` after 30 s, in
 `sleeping`, `offline` and when the window/app is hidden.
 
 ## 6. Tests (Companion Phase 1)

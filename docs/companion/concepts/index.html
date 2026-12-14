@@ -122,18 +122,83 @@
   .char.c3 .eye, .char.c3 .lid, .char.c3 .happy, .char.c3 .flat { transition: opacity .4s; }
   .char.c3[data-eyes="hidden"] .eye { opacity: 0; }
 
+  /* ---------- playful layer (Kişilik: Eğlenceli) ---------- */
+  .char .fun, .char .fx { display: none; }
+  body.fun .char .fun, body.fun .char .fx { display: inline; }
+  .char .brow { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round;
+                transform-box: fill-box; transform-origin: center; transition: transform .3s, opacity .3s; }
+  .char .cheek { fill: #f28b82; opacity: 0; transition: opacity .3s; }
+  .char .m { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+             opacity: 0; transition: opacity .2s; }
+  .char .m-grin { fill: var(--ink); }
+  .char .m-o { fill: var(--ink); stroke: none; }
+  .char .tongue { fill: #e0607a; stroke: none; }
+  .char .sweat { fill: #7cc4f2; opacity: 0; }
+  .char .fx circle { fill: var(--muted); opacity: 0; }
+  .char .fx text { font: 700 11px ui-sans-serif, system-ui, sans-serif; fill: var(--muted); opacity: 0; }
+  .char .fx text.big { font-size: 15px; }
+  .char .fx .fx-bang { font-size: 24px; } .char .fx .fx-q { font-size: 22px; }
+  .char .fx .fx-bang, .char .fx .fx-q { transform-box: fill-box; transform-origin: 50% 100%; }
+
+  .char[data-mouth="smile"] .m-smile, .char[data-mouth="grin"] .m-grin, .char[data-mouth="o"] .m-o,
+  .char[data-mouth="side"] .m-side, .char[data-mouth="tongue"] .m-tongue, .char[data-mouth="wavy"] .m-wavy,
+  .char[data-mouth="flat"] .m-flat, .char[data-mouth="sleep"] .m-sleep { opacity: 1; }
+
+  .char[data-brows="hidden"] .brow { opacity: 0; }
+  .char[data-brows="up"] .brow { transform: translateY(-3px); }
+  .char[data-brows="down"] .bl { transform: translateY(2px) rotate(14deg); }
+  .char[data-brows="down"] .br { transform: translateY(2px) rotate(-14deg); }
+  .char[data-brows="worried"] .bl { transform: translateY(-1px) rotate(-16deg); }
+  .char[data-brows="worried"] .br { transform: translateY(-1px) rotate(16deg); }
+  .char[data-brows="quirk"] .br { transform: translateY(-5px) rotate(-10deg); }
+  .char[data-cheeks="on"] .cheek { opacity: .55; }
+
+  .char[data-fx="sweat"] .sweat { opacity: 1; animation: drip 1.6s ease-in infinite; }
+  .char[data-fx="dots"] .fx-dots circle { opacity: 1; animation: dot 1.5s ease-in-out infinite; }
+  .char[data-fx="dots"] .fx-dots circle:nth-child(2) { animation-delay: .25s; }
+  .char[data-fx="dots"] .fx-dots circle:nth-child(3) { animation-delay: .5s; }
+  .char[data-fx="z"] .fx-z text { opacity: 1; animation: zz 3s ease-in-out infinite; }
+  .char[data-fx="z"] .fx-z text.big { animation-delay: 1.5s; }
+  .char[data-fx="bang"] .fx-bang { opacity: 1; animation: pop .5s ease-out 1; }
+  .char[data-fx="question"] .fx-q { opacity: 1; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes drip { 0% { transform: translateY(-2px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(7px); opacity: 0; } }
+  @keyframes dot { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+  @keyframes zz { 0% { transform: translate(0, 4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(7px, -9px); opacity: 0; } }
+  @keyframes pop { 0% { transform: scale(.2); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-3px) rotate(6deg); } }
+
+  .char[data-eyes="look"] .eye { animation: look 6s ease-in-out infinite; }
+  @keyframes look { 0%, 30% { transform: none; } 36%, 55% { transform: translateX(-3px); } 61%, 80% { transform: translateX(3px); }
+                    86% { transform: none; } 93% { transform: scaleY(.1); } 96%, 100% { transform: none; } }
+
+  body.fun .char[data-motion="hop"] .bodyg { animation: squash .9s cubic-bezier(.3,.7,.4,1) 1; }
+  body.fun .char[data-motion="breathe"] .bodyg { animation: breathefun 3.5s ease-in-out infinite; }
+  body.fun .char[data-motion="shake"] .bodyg { animation: shakefun .45s ease-in-out 3; }
+  body.fun .char[data-motion="tilt"] .bodyg { animation: tilt 2.4s ease-in-out infinite; }
+  body.fun .char[data-motion="dance"] .bodyg { animation: dance 1.1s ease-in-out 2; }
+  @keyframes squash { 0% { transform: none; } 15% { transform: scale(1.1, .86); } 45% { transform: translateY(-16px) scale(.93, 1.08); }
+                      70% { transform: translateY(0) scale(1.08, .9); } 85% { transform: scale(.97, 1.03); } 100% { transform: none; } }
+  @keyframes breathefun { 0%, 100% { transform: none; } 50% { transform: scale(.98, 1.035); } }
+  @keyframes shakefun { 0%, 100% { transform: none; } 25% { transform: translateX(-5px) rotate(-4deg); } 75% { transform: translateX(5px) rotate(4deg); } }
+  @keyframes tilt { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(-3deg); } }
+  @keyframes dance { 0%, 100% { transform: none; } 20% { transform: translateY(-9px) rotate(-10deg); } 40% { transform: none; }
+                     60% { transform: translateY(-9px) rotate(10deg); } 80% { transform: none; } }
+
   .reduce .char *, .reduce .char { animation: none !important; transition: none !important; }
   @media (prefers-reduced-motion: reduce) { .char *, .char { animation: none !important; transition: none !important; } }
 </style>
 </head>
-<body>
+<body class="fun">
 <header>
   <h1>SimAI Companion — üç karakter konsepti</h1>
   <p class="lead">Taslak; karar senin. Üç tasarım da aynı durum makinesini okur: her sistem durumu
     yalnızca birkaç ifade parametresine (göz, halka/gösterge, renk, hareket) dönüşür. Böylece
     seçtiğin konsept sadece bir "kaplama" olur; web, masaüstü ve mobil aynı durumu aynı şekilde
-    gösterir. Animasyonlar gerçek backend event'lerine bağlanacak; burada elle seçiyorsun.</p>
+    gösterir. Animasyonlar gerçek backend event'lerine bağlanacak; burada elle seçiyorsun.
+    "Kişilik: Eğlenceli" yüz ifadesi (ağız, kaş, yanak), küçük efektler ve daha esnek
+    hareket ekler; "Sade" daha kurumsal hâlidir. Bu bir kullanıcı ayarı olabilir.</p>
   <div class="controls">
+    <label>Kişilik <select id="mood"><option value="fun">Eğlenceli</option><option value="calm">Sade</option></select></label>
     <label>Tema <select id="theme"><option value="light">Açık</option><option value="dark">Koyu</option></select></label>
     <label>Vurgu rengi <input id="accent" type="color" value="#b7832a" /></label>
     <label><input id="reduce" type="checkbox" /> Hareketi azalt</label>
@@ -190,7 +255,7 @@
       <div class="bubble" data-bubble></div>
       <p>Asimetrik, elle yontulmuş gibi bir çakıl; yalnızca gözler ve başın üstünde küçük bir
         "durum yaprağı". Duygu, gövdenin hafif esnemesi ve göz biçimiyle verilir. Daha sıcak ve
-        akılda kalıcı; çocuksu olmaması için ağız yok, renkler sakin.</p>
+        akılda kalıcı; sade modda ağız yok; eğlenceli modda en sevimli duran seçenek.</p>
     </section>
 
     <section class="card">
@@ -228,7 +293,7 @@
   <div class="sizes" id="sizes"></div>
 
   <table aria-label="Durum eşlemesi">
-    <thead><tr><th>Durum</th><th>Gözler</th><th>Gösterge</th><th>Renk</th><th>Örnek balon</th></tr></thead>
+    <thead><tr><th>Durum</th><th>Gözler</th><th>Gösterge</th><th>Renk</th><th>Eğlenceli modda</th><th>Örnek balon</th></tr></thead>
     <tbody id="map"></tbody>
   </table>
 </main>
@@ -236,39 +301,69 @@
   // The same table lives in packages/companion-state (proposed) and is the single source
   // of truth for every client. Labels are Turkish here because this page is for the owner.
   const STATES = {
-    idle:             { tr: "Boşta",            eyes: "open",   ring: "orbit-slow",  tone: "accent",   motion: "breathe", bubble: "" },
-    greeting:         { tr: "Karşılama",        eyes: "happy",  ring: "pulse",       tone: "accent",   motion: "hop",     bubble: "Günaydın! Bugünkü toplantılarını hazırladım." },
-    listening:        { tr: "Dinliyor",         eyes: "wide",   ring: "ripple",      tone: "accent",   motion: "still",   bubble: "Dinliyorum… (mikrofon açık)" },
-    thinking:         { tr: "Düşünüyor",        eyes: "up",     ring: "orbit-fast",  tone: "accent",   motion: "breathe", bubble: "" },
-    researching:      { tr: "Araştırıyor",      eyes: "scan",   ring: "orbit-search",tone: "accent",   motion: "still",   bubble: "" },
-    reading:          { tr: "Okuyor",           eyes: "scan",   ring: "hold",        tone: "accent",   motion: "still",   bubble: "" },
-    writing:          { tr: "Yazıyor",          eyes: "down",   ring: "trace",       tone: "accent",   motion: "still",   bubble: "" },
-    working:          { tr: "Çalışıyor",        eyes: "open",   ring: "orbit-fast",  tone: "accent",   motion: "nudge",   bubble: "" },
-    waiting_approval: { tr: "Onay bekliyor",    eyes: "wide",   ring: "hold",        tone: "approval", motion: "nudge",   bubble: "Bu işlem için onayına ihtiyacım var." },
-    waiting_event:    { tr: "Olay bekliyor",    eyes: "open",   ring: "dashed-spin", tone: "accent",   motion: "slow",    bubble: "" },
-    notification:     { tr: "Bildirim",         eyes: "wide",   ring: "pulse",       tone: "accent",   motion: "hop",     bubble: "Gönderdiğin teklif henüz yanıtlanmadı." },
-    success:          { tr: "Başarılı",         eyes: "happy",  ring: "pulse",       tone: "ok",       motion: "hop",     bubble: "Araştırmamı tamamladım." },
-    error:            { tr: "Hata",             eyes: "flat",   ring: "broken",      tone: "error",    motion: "shake",   bubble: "Bir bağlantı hatası oluştu. Görevi güvenli şekilde duraklattım." },
-    sleeping:         { tr: "Uyuyor (pasif)",   eyes: "closed", ring: "off",         tone: "off",      motion: "slow",    bubble: "" },
-    offline:          { tr: "Çevrim dışı",      eyes: "closed", ring: "dashed",      tone: "off",      motion: "still",   bubble: "Sunucuya bağlanamıyorum." },
-    reconnecting:     { tr: "Yeniden bağlanıyor",eyes: "open",  ring: "dashed-spin", tone: "off",      motion: "still",   bubble: "Yeniden bağlanıyorum…" },
-    paused:           { tr: "Duraklatıldı",     eyes: "flat",   ring: "hold",        tone: "off",      motion: "still",   bubble: "Görev duraklatıldı." },
+    idle:             { tr: "Boşta",            eyes: "open",   ring: "orbit-slow",  tone: "accent",   motion: "breathe", bubble: "", mouth: "smile", brows: "neutral", cheeks: false, fx: "", fEyes: "look" },
+    greeting:         { tr: "Karşılama",        eyes: "happy",  ring: "pulse",       tone: "accent",   motion: "hop",     bubble: "Günaydın! Bugünkü toplantılarını hazırladım.", mouth: "grin", brows: "up", cheeks: true, fx: "" },
+    listening:        { tr: "Dinliyor",         eyes: "wide",   ring: "ripple",      tone: "accent",   motion: "still",   bubble: "Dinliyorum… (mikrofon açık)", mouth: "o", brows: "up", cheeks: false, fx: "", fMotion: "tilt" },
+    thinking:         { tr: "Düşünüyor",        eyes: "up",     ring: "orbit-fast",  tone: "accent",   motion: "breathe", bubble: "", mouth: "side", brows: "quirk", cheeks: false, fx: "dots" },
+    researching:      { tr: "Araştırıyor",      eyes: "scan",   ring: "orbit-search",tone: "accent",   motion: "still",   bubble: "", mouth: "o", brows: "up", cheeks: false, fx: "" },
+    reading:          { tr: "Okuyor",           eyes: "scan",   ring: "hold",        tone: "accent",   motion: "still",   bubble: "", mouth: "flat", brows: "down", cheeks: false, fx: "" },
+    writing:          { tr: "Yazıyor",          eyes: "down",   ring: "trace",       tone: "accent",   motion: "still",   bubble: "", mouth: "tongue", brows: "down", cheeks: false, fx: "" },
+    working:          { tr: "Çalışıyor",        eyes: "open",   ring: "orbit-fast",  tone: "accent",   motion: "nudge",   bubble: "", mouth: "smile", brows: "down", cheeks: false, fx: "" },
+    waiting_approval: { tr: "Onay bekliyor",    eyes: "wide",   ring: "hold",        tone: "approval", motion: "nudge",   bubble: "Bu işlem için onayına ihtiyacım var.", mouth: "smile", brows: "worried", cheeks: false, fx: "question", fMotion: "tilt" },
+    waiting_event:    { tr: "Olay bekliyor",    eyes: "open",   ring: "dashed-spin", tone: "accent",   motion: "slow",    bubble: "", mouth: "flat", brows: "neutral", cheeks: false, fx: "", fEyes: "look" },
+    notification:     { tr: "Bildirim",         eyes: "wide",   ring: "pulse",       tone: "accent",   motion: "hop",     bubble: "Gönderdiğin teklif henüz yanıtlanmadı.", mouth: "o", brows: "up", cheeks: false, fx: "bang" },
+    success:          { tr: "Başarılı",         eyes: "happy",  ring: "pulse",       tone: "ok",       motion: "hop",     bubble: "Araştırmamı tamamladım.", mouth: "grin", brows: "up", cheeks: true, fx: "", fMotion: "dance" },
+    error:            { tr: "Hata",             eyes: "flat",   ring: "broken",      tone: "error",    motion: "shake",   bubble: "Bir bağlantı hatası oluştu. Görevi güvenli şekilde duraklattım.", mouth: "wavy", brows: "worried", cheeks: false, fx: "sweat" },
+    sleeping:         { tr: "Uyuyor (pasif)",   eyes: "closed", ring: "off",         tone: "off",      motion: "slow",    bubble: "", mouth: "sleep", brows: "hidden", cheeks: false, fx: "z" },
+    offline:          { tr: "Çevrim dışı",      eyes: "closed", ring: "dashed",      tone: "off",      motion: "still",   bubble: "Sunucuya bağlanamıyorum.", mouth: "flat", brows: "worried", cheeks: false, fx: "" },
+    reconnecting:     { tr: "Yeniden bağlanıyor",eyes: "open",  ring: "dashed-spin", tone: "off",      motion: "still",   bubble: "Yeniden bağlanıyorum…", mouth: "side", brows: "worried", cheeks: false, fx: "", fEyes: "look" },
+    paused:           { tr: "Duraklatıldı",     eyes: "flat",   ring: "hold",        tone: "off",      motion: "still",   bubble: "Görev duraklatıldı.", mouth: "flat", brows: "neutral", cheeks: false, fx: "" },
   };
   const EYES = { open: "açık", happy: "mutlu yay", wide: "iri", up: "yukarı", scan: "tarar", down: "aşağı", closed: "kapalı", flat: "düz çizgi" };
   const RING = { "orbit-slow": "yavaş yörünge", pulse: "tek nabız", ripple: "ses dalgası", "orbit-fast": "hızlı yörünge",
                  "orbit-search": "arayan yörünge", hold: "tepede yanıp söner", trace: "ileri-geri iz", "dashed-spin": "kesikli döner",
                  broken: "kırık halka", off: "soluk", dashed: "kesikli, durgun" };
+  const MOUTH = { smile: "gülümseme", grin: "kocaman gülüş", o: "\"o\" ağız", side: "yan ağız (hmm)", tongue: "dil dışarıda (odak)",
+                  wavy: "dalgalı", flat: "düz", sleep: "küçük horlama" };
+  const BROWS = { neutral: "normal", up: "kalkık", down: "çatık", worried: "endişeli", quirk: "tek kaş", hidden: "yok" };
+  const FX = { dots: "düşünce noktaları", question: "soru işareti", bang: "ünlem", sweat: "ter damlası", z: "z z z" };
+  const FACE = `<path class="brow bl" d="M43 52 q6 -3.5 12 0"/><path class="brow br" d="M65 52 q6 -3.5 12 0"/>
+    <ellipse class="cheek" cx="40" cy="72" rx="5" ry="3"/><ellipse class="cheek" cx="80" cy="72" rx="5" ry="3"/>
+    <path class="m m-smile" d="M54 76 q6 5 12 0"/>
+    <path class="m m-grin" d="M51 74 h18 q-1 11 -9 11 q-8 0 -9 -11 z"/>
+    <ellipse class="m m-o" cx="60" cy="79" rx="3.5" ry="4.5"/>
+    <path class="m m-side" d="M57 79 q5 0 9 -4"/>
+    <g class="m m-tongue"><path class="tongue" d="M60 77 h6 v3 a3 3 0 0 1 -6 0 z"/><path d="M53 77 h14"/></g>
+    <path class="m m-wavy" d="M52 79 q2 -3 4 0 t4 0 t4 0 t4 0"/>
+    <path class="m m-flat" d="M55 78 h10"/>
+    <ellipse class="m m-sleep" cx="60" cy="78" rx="2.5" ry="2"/>
+    <path class="sweat" d="M82 44 q-4 7 0 9 q4 -2 0 -9z"/>`;
+  const FXSVG = `<g class="fx-dots"><circle cx="84" cy="40" r="2"/><circle cx="91" cy="34" r="2.6"/><circle cx="99" cy="27" r="3.2"/></g>
+    <g class="fx-z"><text x="84" y="42">z</text><text class="big" x="92" y="32">Z</text></g>
+    <text class="fx-bang tonefill" x="88" y="42">!</text><text class="fx-q tonefill" x="86" y="42">?</text>`;
+  const FACE_T = { c1: "", c2: "", c3: "translate(60 66) scale(.85) translate(-60 -62)" };
+  const FX_T = { c1: "translate(14 -10)", c2: "translate(14 32)", c3: "translate(14 -10)" };
   const TONE = { accent: "vurgu", approval: "turuncu (dikkat)", ok: "yeşil", error: "kırmızı", off: "gri" };
 
   const chars = [...document.querySelectorAll("svg.char")];
+  for (const c of chars) {
+    const k = [...c.classList].find((x) => /^c\d$/.test(x));
+    c.querySelector(".bodyg").insertAdjacentHTML("beforeend", `<g class="fun" transform="${FACE_T[k]}">${FACE}</g>`);
+    c.insertAdjacentHTML("beforeend", `<g class="fx" transform="${FX_T[k]}">${FXSVG}</g>`);
+  }
   const bubbles = [...document.querySelectorAll("[data-bubble]")];
   const buttons = {};
+  let current = "idle";
   function setState(name) {
+    current = name;
     const s = STATES[name];
+    const fun = document.body.classList.contains("fun");
     for (const c of chars) {
-      c.dataset.eyes = s.eyes; c.dataset.ring = s.ring; c.dataset.tone = s.tone; c.dataset.motion = s.motion;
+      c.dataset.eyes = fun && s.fEyes ? s.fEyes : s.eyes; c.dataset.ring = s.ring; c.dataset.tone = s.tone;
+      c.dataset.motion = fun && s.fMotion ? s.fMotion : s.motion;
+      c.dataset.mouth = s.mouth; c.dataset.brows = s.brows; c.dataset.cheeks = s.cheeks ? "on" : "off"; c.dataset.fx = s.fx || "none";
       // restart one-shot animations
-      c.querySelectorAll(".bodyg, .ring").forEach((el) => { el.style.animation = "none"; void el.getBoundingClientRect(); el.style.animation = ""; });
+      c.querySelectorAll(".bodyg, .ring, .fx text, .fx circle, .sweat").forEach((el) => { el.style.animation = "none"; void el.getBoundingClientRect(); el.style.animation = ""; });
     }
     bubbles.forEach((b) => (b.textContent = s.bubble));
     for (const [k, b] of Object.entries(buttons)) b.setAttribute("aria-pressed", String(k === name));
@@ -281,7 +376,8 @@
   const map = document.getElementById("map");
   for (const s of Object.values(STATES)) {
     const tr = document.createElement("tr");
-    for (const v of [s.tr, EYES[s.eyes], RING[s.ring], TONE[s.tone], s.bubble || "—"]) {
+    const funText = `${MOUTH[s.mouth]}, kaş ${BROWS[s.brows]}${s.cheeks ? ", yanaklar" : ""}${s.fx ? ", " + FX[s.fx] : ""}`;
+    for (const v of [s.tr, EYES[s.eyes], RING[s.ring], TONE[s.tone], funText, s.bubble || "—"]) {
       const td = document.createElement("td"); td.textContent = v; tr.append(td);
     }
     map.append(tr);
@@ -297,6 +393,9 @@
   document.getElementById("cycle").addEventListener("click", () => {
     stop(); const keys = Object.keys(STATES); let i = 0; setState(keys[i]);
     timer = setInterval(() => { i = (i + 1) % keys.length; setState(keys[i]); }, 2600);
+  });
+  document.getElementById("mood").addEventListener("change", (e) => {
+    document.body.classList.toggle("fun", e.target.value === "fun"); setState(current);
   });
   document.getElementById("theme").addEventListener("change", (e) => {
     document.documentElement.dataset.theme = e.target.value;

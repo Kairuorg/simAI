@@ -19,7 +19,7 @@ so every device has the same assistant.
 | Language | tr / en | UI + prompts |
 | Greeting | on / off, time window | `greeting` state + morning bubble |
 | Notification style | bubbles on/off, sounds, preview level per device | notify routing |
-| Character | concept, colour, size, animation level | clients |
+| Character | concept, colour, size, animation level, playfulness (calm / playful) | clients |
 
 Rules:
 - Personality is **text style only**. Policy, approvals, budgets, data-class routing and
