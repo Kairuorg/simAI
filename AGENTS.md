@@ -5,6 +5,8 @@ CLAUDE.md has the same rules plus owner-communication preferences.
 
 ## Before you change anything
 - Read ARCHITECTURE.md, ROADMAP.md (current phase), and relevant ADRs in `docs/adr/`.
+  Companion (desktop/mobile) work also needs `docs/companion/` and has its own
+  phases (C0–C9) in ROADMAP.md.
 - Work only within the current phase's approved scope.
 
 ## Hard rules
@@ -21,6 +23,13 @@ CLAUDE.md has the same rules plus owner-communication preferences.
 9. Do not push, publish, deploy, change repository visibility, or add a LICENSE
    without explicit human approval.
 10. Report honestly: what was tested, what failed, what was skipped.
+11. Companion clients (web character, desktop, mobile) never run agent logic, never
+    hold model or integration credentials, and never decide permissions. State shown
+    by the character must come from real server events (docs/companion/).
+12. Do not buy developer accounts, sign or notarise apps, or submit to app stores
+    without explicit human approval. OS permissions (microphone, notifications,
+    overlay, accessibility, files) are off by default and requested only when a
+    feature is first used.
 
 ## Conventions
 - Python 3.13, type hints everywhere, ruff + pyright clean.

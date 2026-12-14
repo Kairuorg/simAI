@@ -1,6 +1,8 @@
 # Roadmap
 
-Current phase: **Phase 5 — first integration / MVP-α (complete, awaiting owner approval for Phase 6)**.
+Current phase: **Phase 6 — MVP-β (in progress: 6.1 and 6.2 done; 6.3–6.5 open)**.
+Companion track: **Companion Phase 0 — design (proposed, awaiting owner approval)**; see
+[docs/companion/](docs/companion/README.md).
 Phase 0 (architecture & planning) was approved on 2026-12-14.
 Each phase ends with a report and requires explicit owner approval before the next
 one starts.
@@ -62,5 +64,26 @@ PWA validation, smoke tests.
 ## Phase 10+ — Later
 Google Drive, GitHub, artifact manager, advanced consolidation, browser worker,
 advanced workflow engine (natural-language → workflow), stdio MCP sandbox, more
-evaluation integrations. Phase 11 (macOS Companion) only with explicit approval.
+evaluation integrations.
 Phase 12 (multi-user, enterprise) is out of MVP scope.
+
+## Companion track (desktop and mobile) — proposed, see docs/companion/
+Each Companion phase needs the owner's approval like a core phase. Details,
+acceptance criteria and costs: [docs/companion/phases.md](docs/companion/phases.md).
+Decisions: ADR-0017, ADR-0018 (Proposed).
+
+| Phase | Scope | Earliest after |
+|---|---|---|
+| C0 | Design and technical planning (character concepts, architecture, protocol, devices, research) | — (current, awaiting approval) |
+| C1 | Web character: account event stream, Presence, shared state package, bubbles, personality | Core 6 |
+| C2 | macOS Desktop Companion (Tauri spike first) + minimal device pairing/tokens | Core 7 |
+| C3 | Cross-device sync: devices page, notification routing, step-up approvals | C2 |
+| C4 | Mobile MVP (React Native + Expo development builds), APNs/FCM | Core 9 (HTTPS) |
+| C5 | Native mobile: widgets, Live Activities, App Intents, share, Android overlay (opt-in) | C4 |
+| C6 | Voice: push-to-talk, STT/TTS adapters, Turkish and English | C4 |
+| C7 | Advanced desktop: Device Capability Registry, local files, local models | C6 |
+| C8 | Windows and Linux | C7 |
+| C9 | Distribution: signing, notarisation, stores, updates, audits (each step owner-approved) | C8 |
+
+No paid developer account, signing, notarisation or store submission without the
+owner's explicit approval.

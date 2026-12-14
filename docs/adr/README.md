@@ -22,3 +22,5 @@ Status values: Proposed, Accepted, Superseded. All Phase 0 ADRs were **accepted*
 | 0014 | Jobs, worker, scheduler and the proactive engine for Phase 4 (leases, crash resume, Postgres SSE, rules, autonomy) | Accepted |
 | 0015 | OAuth integrations, Google Calendar read-only and the daily briefing for Phase 5 (PKCE, vault tokens, validated summary, reasoning control) | Accepted |
 | 0016 | MVP-β (Phase 6): workflow engine, Gmail read-only, quote follow-up, Web Push, RSS, remote MCP; untrusted-data boundary fix | Accepted |
+| 0017 | Companion architecture: one server agent, state machine, account-wide event stream, device registry and native auth, step-up | Proposed |
+| 0018 | Companion client technology: Tauri 2 (Electron fallback), Expo, SVG character, local voice, direct push | Proposed |

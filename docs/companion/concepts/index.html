@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SimAI Companion — karakter konseptleri (taslak)</title>
+<!--
+  Concept sketches for owner review (Companion Phase 0). Not product code.
+  Original designs; plain SVG + CSS, no third-party assets, no network requests.
+  Every concept reads the same expression primitives (eyes, ring, tone) that the
+  Companion State Machine would produce, so the final pick is only a skin.
+-->
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #fff; --border: #e4e3de; --text: #17181c; --muted: #6b6c72;
+    --accent: #b7832a; --approval: #c2410c; --ok: #15803d; --error: #b42318; --off: #9a9ba1;
+    --body: #fbfaf7; --ink: #17181c;
+  }
+  [data-theme="dark"] {
+    --bg: #0f1115; --surface: #16181d; --border: #2a2d34; --text: #e8e6df; --muted: #9a9ba1;
+    --accent: #d9a441; --approval: #fb923c; --ok: #4ade80; --error: #f97066; --off: #5c5e66;
+    --body: #1f2229; --ink: #e8e6df;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); }
+  header, main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.lead { color: var(--muted); margin: 0 0 16px; max-width: 70ch; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 8px; }
+  .controls label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+  select, button, input[type=color] { font: inherit; background: var(--surface); color: var(--text);
+         border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+  .states { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 20px; }
+  .states button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+  .card h2 { margin: 0; font-size: 17px; }
+  .card .tag { color: var(--muted); font-size: 12px; }
+  .stage { display: grid; place-items: center; height: 220px; }
+  .card p { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .bubble { min-height: 2.6em; text-align: center; font-size: 13px; margin-top: 4px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 24px; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .sizes { display: flex; gap: 18px; align-items: end; justify-content: center; margin-top: 8px; }
+
+  /* ---------- shared expression primitives ---------- */
+  svg.char { overflow: visible; }
+  .char .eye { fill: var(--ink); transition: transform .35s ease, opacity .25s; transform-box: fill-box; transform-origin: center; }
+  .char .lid { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; opacity: 0; transition: opacity .25s; }
+  .char .happy { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; opacity: 0; transition: opacity .25s; }
+  .char .flat { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; opacity: 0; transition: opacity .25s; }
+  .char .tone { transition: stroke .3s, fill .3s; }
+  .char[data-tone="accent"] .tone { stroke: var(--accent); } .char[data-tone="accent"] .tonefill { fill: var(--accent); }
+  .char[data-tone="approval"] .tone { stroke: var(--approval); } .char[data-tone="approval"] .tonefill { fill: var(--approval); }
+  .char[data-tone="ok"] .tone { stroke: var(--ok); } .char[data-tone="ok"] .tonefill { fill: var(--ok); }
+  .char[data-tone="error"] .tone { stroke: var(--error); } .char[data-tone="error"] .tonefill { fill: var(--error); }
+  .char[data-tone="off"] .tone { stroke: var(--off); } .char[data-tone="off"] .tonefill { fill: var(--off); }
+
+  /* eyes */
+  .char[data-eyes="closed"] .eye, .char[data-eyes="happy"] .eye, .char[data-eyes="flat"] .eye { opacity: 0; }
+  .char[data-eyes="closed"] .lid { opacity: 1; }
+  .char[data-eyes="happy"] .happy { opacity: 1; }
+  .char[data-eyes="flat"] .flat { opacity: 1; }
+  .char[data-eyes="up"] .eye { transform: translate(2px, -4px); }
+  .char[data-eyes="wide"] .eye { transform: scale(1.18); }
+  .char[data-eyes="open"] .eye { animation: blink 5s infinite; }
+  .char[data-eyes="scan"] .eye { animation: scan 1.6s ease-in-out infinite; }
+  .char[data-eyes="down"] .eye { transform: translate(0, 3px) scaleY(.8); }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  @keyframes scan { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+
+  /* body motion */
+  .char .bodyg { transform-box: fill-box; transform-origin: 50% 100%; }
+  .char[data-motion="breathe"] .bodyg { animation: breathe 4s ease-in-out infinite; }
+  .char[data-motion="slow"] .bodyg { animation: breathe 7s ease-in-out infinite; }
+  .char[data-motion="hop"] .bodyg { animation: hop .9s ease-out 1; }
+  .char[data-motion="nudge"] .bodyg { animation: nudge 1.4s ease-in-out infinite; }
+  .char[data-motion="shake"] .bodyg { animation: shake .5s ease-in-out 2; }
+  @keyframes breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
+  @keyframes hop { 0% { transform: translateY(0); } 35% { transform: translateY(-10px); } 70% { transform: translateY(0) scaleY(.96); } 100% { transform: none; } }
+  @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+  /* ring / indicator */
+  .char .ring { fill: none; stroke-width: 2.5; transform-box: view-box; transform-origin: 60px 64px; transition: opacity .3s; }
+  .char .dotg { transform-box: view-box; transform-origin: 60px 64px; }
+  .char[data-ring="orbit-slow"] .dotg { animation: spin 9s linear infinite; }
+  .char[data-ring="orbit-fast"] .dotg { animation: spin 1.8s linear infinite; }
+  .char[data-ring="orbit-search"] .dotg { animation: spin 1.1s cubic-bezier(.5,0,.5,1) infinite; }
+  .char[data-ring="trace"] .dotg { animation: trace 1.2s ease-in-out infinite alternate; }
+  .char[data-ring="hold"] .dotg { transform: rotate(0deg); }
+  .char[data-ring="hold"] .dot { animation: pulse 1.3s ease-in-out infinite; }
+  .char[data-ring="pulse"] .ring { animation: ringpulse .9s ease-out 1; }
+  .char[data-ring="ripple"] .ripple { animation: ripple 1.4s ease-out infinite; }
+  .char[data-ring="ripple"] .ripple.r2 { animation-delay: .45s; }
+  .char[data-ring="dashed"] .ring { stroke-dasharray: 4 7; }
+  .char[data-ring="dashed-spin"] .ring { stroke-dasharray: 4 7; animation: spin 3s linear infinite; }
+  .char[data-ring="broken"] .ring { stroke-dasharray: 60 14 40 200; }
+  .char[data-ring="off"] .ring, .char[data-ring="off"] .dot { opacity: .25; }
+  .char .ripple { fill: none; stroke-width: 2; opacity: 0; transform-box: view-box; transform-origin: 60px 64px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes trace { from { transform: rotate(-35deg); } to { transform: rotate(35deg); } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes ringpulse { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  @keyframes ripple { 0% { transform: scale(.9); opacity: .7; } 100% { transform: scale(1.35); opacity: 0; } }
+
+  /* concept C: segmented arc */
+  .char .seg { fill: none; stroke-width: 5; stroke-linecap: round; transition: opacity .3s; transform-box: view-box; transform-origin: 60px 64px; }
+  .char[data-ring="orbit-fast"] .segs, .char[data-ring="orbit-search"] .segs { animation: spin 2.2s linear infinite; }
+  .char[data-ring="orbit-slow"] .segs { animation: spin 14s linear infinite; }
+  .char[data-ring="dashed-spin"] .segs { animation: spin 4s linear infinite; }
+  .char[data-ring="hold"] .seg:not(.s0) { opacity: .2; }
+  .char[data-ring="hold"] .seg.s0 { animation: pulse 1.3s ease-in-out infinite; }
+  .char[data-ring="off"] .seg, .char[data-ring="dashed"] .seg { opacity: .25; }
+  .char[data-ring="broken"] .seg.s1, .char[data-ring="broken"] .seg.s3 { opacity: .15; }
+  .char[data-ring="trace"] .seg.s0 { animation: pulse .8s ease-in-out infinite; }
+  .char[data-ring="trace"] .seg.s1 { animation: pulse .8s ease-in-out .2s infinite; }
+  .char[data-ring="trace"] .seg.s2 { animation: pulse .8s ease-in-out .4s infinite; }
+  .char .segs { transform-box: view-box; transform-origin: 60px 64px; }
+  .char.c3 .eye, .char.c3 .lid, .char.c3 .happy, .char.c3 .flat { transition: opacity .4s; }
+  .char.c3[data-eyes="hidden"] .eye { opacity: 0; }
+
+  .reduce .char *, .reduce .char { animation: none !important; transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { .char *, .char { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>SimAI Companion — üç karakter konsepti</h1>
+  <p class="lead">Taslak; karar senin. Üç tasarım da aynı durum makinesini okur: her sistem durumu
+    yalnızca birkaç ifade parametresine (göz, halka/gösterge, renk, hareket) dönüşür. Böylece
+    seçtiğin konsept sadece bir "kaplama" olur; web, masaüstü ve mobil aynı durumu aynı şekilde
+    gösterir. Animasyonlar gerçek backend event'lerine bağlanacak; burada elle seçiyorsun.</p>
+  <div class="controls">
+    <label>Tema <select id="theme"><option value="light">Açık</option><option value="dark">Koyu</option></select></label>
+    <label>Vurgu rengi <input id="accent" type="color" value="#b7832a" /></label>
+    <label><input id="reduce" type="checkbox" /> Hareketi azalt</label>
+    <button id="cycle" type="button">Durumları sırayla oynat</button>
+  </div>
+  <div class="states" id="states" role="group" aria-label="Durum"></div>
+</header>
+<main>
+  <div class="grid">
+    <section class="card">
+      <h2>A · Yörünge</h2><span class="tag">Mevcut logonun (halka + nokta) devamı</span>
+      <div class="stage">
+        <svg class="char c1" viewBox="0 0 120 128" width="170" height="181" role="img" aria-label="Yörünge karakteri">
+          <circle class="ripple tone" cx="60" cy="64" r="46" /><circle class="ripple r2 tone" cx="60" cy="64" r="46" />
+          <g class="bodyg">
+            <circle cx="60" cy="64" r="34" fill="var(--body)" stroke="var(--border)" stroke-width="2" />
+            <g class="eyes">
+              <ellipse class="eye" cx="49" cy="62" rx="4" ry="6" /><ellipse class="eye" cx="71" cy="62" rx="4" ry="6" />
+              <path class="lid" d="M44 63 q5 4 10 0 M66 63 q5 4 10 0" />
+              <path class="happy" d="M44 64 q5 -7 10 0 M66 64 q5 -7 10 0" />
+              <path class="flat" d="M44 63 h10 M66 63 h10" />
+            </g>
+          </g>
+          <circle class="ring tone" cx="60" cy="64" r="46" stroke-width="2.5" />
+          <g class="dotg"><circle class="dot tonefill" cx="60" cy="18" r="5.5" /></g>
+        </svg>
+      </div>
+      <div class="bubble" data-bubble></div>
+      <p>Sade daire yüz, etrafında ince bir yörünge ve üzerinde "görev noktası". Nokta işin
+        kendisidir: dönerse çalışıyor, tepede durup yanıp sönerse onay bekliyor, kırmızıya
+        dönerse hata var. Marka logosu ile aynı dil; en profesyonel ve en okunaklı seçenek.</p>
+    </section>
+
+    <section class="card">
+      <h2>B · Çakıl</h2><span class="tag">Yumuşak, biraz daha sıcak</span>
+      <div class="stage">
+        <svg class="char c2" viewBox="0 0 120 128" width="170" height="181" role="img" aria-label="Çakıl karakteri">
+          <circle class="ripple tone" cx="60" cy="64" r="44" /><circle class="ripple r2 tone" cx="60" cy="64" r="44" />
+          <g class="bodyg">
+            <path d="M24 74 C22 44 40 26 64 26 C88 26 100 44 98 70 C96 94 80 104 60 104 C38 104 26 96 24 74 Z"
+                  fill="var(--body)" stroke="var(--border)" stroke-width="2" />
+            <g class="eyes">
+              <rect class="eye" x="45" y="56" width="7" height="12" rx="3.5" /><rect class="eye" x="66" y="56" width="7" height="12" rx="3.5" />
+              <path class="lid" d="M44 63 q4.5 4 9 0 M65 63 q4.5 4 9 0" />
+              <path class="happy" d="M44 64 q4.5 -7 9 0 M65 64 q4.5 -7 9 0" />
+              <path class="flat" d="M44 63 h9 M65 63 h9" />
+            </g>
+            <!-- status leaf: the one moving part that carries the state colour -->
+            <g class="dotg"><path class="dot tonefill" d="M84 30 c6 -10 16 -10 18 -8 c1 6 -4 14 -14 14 z" /></g>
+          </g>
+          <circle class="ring tone" cx="60" cy="64" r="0" />
+        </svg>
+      </div>
+      <div class="bubble" data-bubble></div>
+      <p>Asimetrik, elle yontulmuş gibi bir çakıl; yalnızca gözler ve başın üstünde küçük bir
+        "durum yaprağı". Duygu, gövdenin hafif esnemesi ve göz biçimiyle verilir. Daha sıcak ve
+        akılda kalıcı; çocuksu olmaması için ağız yok, renkler sakin.</p>
+    </section>
+
+    <section class="card">
+      <h2>C · Lümen</h2><span class="tag">En soyut, en sessiz</span>
+      <div class="stage">
+        <svg class="char c3" viewBox="0 0 120 128" width="170" height="181" role="img" aria-label="Lümen karakteri">
+          <circle class="ripple tone" cx="60" cy="64" r="44" /><circle class="ripple r2 tone" cx="60" cy="64" r="44" />
+          <g class="bodyg">
+            <circle cx="60" cy="64" r="30" fill="var(--body)" stroke="var(--border)" stroke-width="2" />
+            <g class="eyes">
+              <circle class="eye" cx="51" cy="64" r="3.2" /><circle class="eye" cx="69" cy="64" r="3.2" />
+              <path class="lid" d="M47 65 q4 3 8 0 M65 65 q4 3 8 0" />
+              <path class="happy" d="M47 66 q4 -6 8 0 M65 66 q4 -6 8 0" />
+              <path class="flat" d="M47 65 h8 M65 65 h8" />
+            </g>
+          </g>
+          <g class="segs">
+            <path class="seg s0 tone" d="M60 22 A42 42 0 0 1 96.4 43" />
+            <path class="seg s1 tone" d="M100.5 54 A42 42 0 0 1 92 92" />
+            <path class="seg s2 tone" d="M82 101 A42 42 0 0 1 38 101" />
+            <path class="seg s3 tone" d="M28 92 A42 42 0 0 1 22.5 54" />
+            <path class="seg s4 tone" d="M26.5 43 A42 42 0 0 1 52 23" />
+          </g>
+          <circle class="ring tone" cx="60" cy="64" r="0" />
+        </svg>
+      </div>
+      <div class="bubble" data-bubble></div>
+      <p>Yüzden çok bir gösterge: küçük bir disk ve etrafında beş parçalı bir halka. Halka
+        ilerleme, bekleme ve hatayı gösterir; gözler yalnızca etkileşimde belirginleşir.
+        Toplantı ve sunum sırasında en az dikkat dağıtan seçenek.</p>
+    </section>
+  </div>
+
+  <h2 style="margin-top:28px;font-size:17px">Boyutlar (A konsepti)</h2>
+  <div class="sizes" id="sizes"></div>
+
+  <table aria-label="Durum eşlemesi">
+    <thead><tr><th>Durum</th><th>Gözler</th><th>Gösterge</th><th>Renk</th><th>Örnek balon</th></tr></thead>
+    <tbody id="map"></tbody>
+  </table>
+</main>
+<script>
+  // The same table lives in packages/companion-state (proposed) and is the single source
+  // of truth for every client. Labels are Turkish here because this page is for the owner.
+  const STATES = {
+    idle:             { tr: "Boşta",            eyes: "open",   ring: "orbit-slow",  tone: "accent",   motion: "breathe", bubble: "" },
+    greeting:         { tr: "Karşılama",        eyes: "happy",  ring: "pulse",       tone: "accent",   motion: "hop",     bubble: "Günaydın! Bugünkü toplantılarını hazırladım." },
+    listening:        { tr: "Dinliyor",         eyes: "wide",   ring: "ripple",      tone: "accent",   motion: "still",   bubble: "Dinliyorum… (mikrofon açık)" },
+    thinking:         { tr: "Düşünüyor",        eyes: "up",     ring: "orbit-fast",  tone: "accent",   motion: "breathe", bubble: "" },
+    researching:      { tr: "Araştırıyor",      eyes: "scan",   ring: "orbit-search",tone: "accent",   motion: "still",   bubble: "" },
+    reading:          { tr: "Okuyor",           eyes: "scan",   ring: "hold",        tone: "accent",   motion: "still",   bubble: "" },
+    writing:          { tr: "Yazıyor",          eyes: "down",   ring: "trace",       tone: "accent",   motion: "still",   bubble: "" },
+    working:          { tr: "Çalışıyor",        eyes: "open",   ring: "orbit-fast",  tone: "accent",   motion: "nudge",   bubble: "" },
+    waiting_approval: { tr: "Onay bekliyor",    eyes: "wide",   ring: "hold",        tone: "approval", motion: "nudge",   bubble: "Bu işlem için onayına ihtiyacım var." },
+    waiting_event:    { tr: "Olay bekliyor",    eyes: "open",   ring: "dashed-spin", tone: "accent",   motion: "slow",    bubble: "" },
+    notification:     { tr: "Bildirim",         eyes: "wide",   ring: "pulse",       tone: "accent",   motion: "hop",     bubble: "Gönderdiğin teklif henüz yanıtlanmadı." },
+    success:          { tr: "Başarılı",         eyes: "happy",  ring: "pulse",       tone: "ok",       motion: "hop",     bubble: "Araştırmamı tamamladım." },
+    error:            { tr: "Hata",             eyes: "flat",   ring: "broken",      tone: "error",    motion: "shake",   bubble: "Bir bağlantı hatası oluştu. Görevi güvenli şekilde duraklattım." },
+    sleeping:         { tr: "Uyuyor (pasif)",   eyes: "closed", ring: "off",         tone: "off",      motion: "slow",    bubble: "" },
+    offline:          { tr: "Çevrim dışı",      eyes: "closed", ring: "dashed",      tone: "off",      motion: "still",   bubble: "Sunucuya bağlanamıyorum." },
+    reconnecting:     { tr: "Yeniden bağlanıyor",eyes: "open",  ring: "dashed-spin", tone: "off",      motion: "still",   bubble: "Yeniden bağlanıyorum…" },
+    paused:           { tr: "Duraklatıldı",     eyes: "flat",   ring: "hold",        tone: "off",      motion: "still",   bubble: "Görev duraklatıldı." },
+  };
+  const EYES = { open: "açık", happy: "mutlu yay", wide: "iri", up: "yukarı", scan: "tarar", down: "aşağı", closed: "kapalı", flat: "düz çizgi" };
+  const RING = { "orbit-slow": "yavaş yörünge", pulse: "tek nabız", ripple: "ses dalgası", "orbit-fast": "hızlı yörünge",
+                 "orbit-search": "arayan yörünge", hold: "tepede yanıp söner", trace: "ileri-geri iz", "dashed-spin": "kesikli döner",
+                 broken: "kırık halka", off: "soluk", dashed: "kesikli, durgun" };
+  const TONE = { accent: "vurgu", approval: "turuncu (dikkat)", ok: "yeşil", error: "kırmızı", off: "gri" };
+
+  const chars = [...document.querySelectorAll("svg.char")];
+  const bubbles = [...document.querySelectorAll("[data-bubble]")];
+  const buttons = {};
+  function setState(name) {
+    const s = STATES[name];
+    for (const c of chars) {
+      c.dataset.eyes = s.eyes; c.dataset.ring = s.ring; c.dataset.tone = s.tone; c.dataset.motion = s.motion;
+      // restart one-shot animations
+      c.querySelectorAll(".bodyg, .ring").forEach((el) => { el.style.animation = "none"; void el.getBoundingClientRect(); el.style.animation = ""; });
+    }
+    bubbles.forEach((b) => (b.textContent = s.bubble));
+    for (const [k, b] of Object.entries(buttons)) b.setAttribute("aria-pressed", String(k === name));
+  }
+  const bar = document.getElementById("states");
+  for (const [k, s] of Object.entries(STATES)) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = s.tr;
+    b.addEventListener("click", () => { stop(); setState(k); }); buttons[k] = b; bar.append(b);
+  }
+  const map = document.getElementById("map");
+  for (const s of Object.values(STATES)) {
+    const tr = document.createElement("tr");
+    for (const v of [s.tr, EYES[s.eyes], RING[s.ring], TONE[s.tone], s.bubble || "—"]) {
+      const td = document.createElement("td"); td.textContent = v; tr.append(td);
+    }
+    map.append(tr);
+  }
+  // sizes: clone concept A
+  const sizes = document.getElementById("sizes");
+  for (const px of [32, 64, 120]) {
+    const clone = chars[0].cloneNode(true); clone.setAttribute("width", px); clone.setAttribute("height", Math.round(px * 128 / 120));
+    clone.classList.add("sizeclone"); sizes.append(clone); chars.push(clone);
+  }
+  let timer = null;
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+  document.getElementById("cycle").addEventListener("click", () => {
+    stop(); const keys = Object.keys(STATES); let i = 0; setState(keys[i]);
+    timer = setInterval(() => { i = (i + 1) % keys.length; setState(keys[i]); }, 2600);
+  });
+  document.getElementById("theme").addEventListener("change", (e) => {
+    document.documentElement.dataset.theme = e.target.value;
+  });
+  document.getElementById("accent").addEventListener("input", (e) => {
+    document.documentElement.style.setProperty("--accent", e.target.value);
+  });
+  document.getElementById("reduce").addEventListener("change", (e) => {
+    document.body.classList.toggle("reduce", e.target.checked);
+  });
+  setState("idle");
+</script>
+</body>
+</html>
