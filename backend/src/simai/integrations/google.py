@@ -52,7 +52,19 @@ MAIL_HEADERS = ("From", "To", "Subject", "Date")
 LIST_FIELDS = "messages(id,threadId)"
 META_FIELDS = "id,threadId,labelIds,internalDate,snippet,payload/headers"
 THREAD_FIELDS = "id,messages(id,threadId,labelIds,internalDate,payload/headers)"
-BODY_FIELDS = "id,payload(mimeType,body/data,parts(mimeType,body/data,parts(mimeType,body/data)))"
+# MIME nesting a body is searched to: mail with attachments and inline images is
+# mixed > related > alternative > text/plain, so the plain part sits at depth 3.
+MAX_MIME_DEPTH = 5
+
+
+def _body_fields(depth: int) -> str:
+    node = "mimeType,body/data"
+    for _ in range(depth):
+        node = f"mimeType,body/data,parts({node})"
+    return f"id,payload({node})"
+
+
+BODY_FIELDS = _body_fields(MAX_MIME_DEPTH)
 MAX_BODY_CHARS = 4_000
 _GMAIL_ID = re.compile(r"^[0-9A-Za-z_-]{1,64}$")
 
@@ -379,7 +391,7 @@ def _decode(data: Any) -> str:
 
 
 def _find_plain(part: Any, depth: int = 0) -> str:
-    if not isinstance(part, dict) or depth > 3:
+    if not isinstance(part, dict) or depth > MAX_MIME_DEPTH:
         return ""
     node = cast(dict[str, Any], part)
     if node.get("mimeType") == "text/plain":

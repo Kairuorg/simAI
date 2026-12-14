@@ -92,6 +92,39 @@ def _b64(text: str) -> str:
     return base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
 
 
+def _full(body: str, depth: int) -> dict[str, Any]:
+    """A Gmail-composed mail with an inline image and a PDF attached:
+    mixed > related > alternative > text/plain. Like Google's ``fields`` filter, parts
+    nested deeper than the request names are left out."""
+
+    def cut(node: dict[str, Any], level: int) -> dict[str, Any]:
+        out = {k: v for k, v in node.items() if k != "parts"}
+        if "parts" in node and level < depth:
+            out["parts"] = [cut(p, level + 1) for p in node["parts"]]
+        return out
+
+    tree: dict[str, Any] = {
+        "mimeType": "multipart/mixed",
+        "parts": [
+            {
+                "mimeType": "multipart/related",
+                "parts": [
+                    {
+                        "mimeType": "multipart/alternative",
+                        "parts": [
+                            {"mimeType": "text/plain", "body": {"data": _b64(body)}},
+                            {"mimeType": "text/html", "body": {"data": _b64("<p>html</p>")}},
+                        ],
+                    },
+                    {"mimeType": "image/png", "body": {"attachmentId": "img1"}},
+                ],
+            },
+            {"mimeType": "application/pdf", "body": {"attachmentId": "pdf1"}},
+        ],
+    }
+    return cut(tree, 0)
+
+
 def all_day(event_id: str, title: str, day: str) -> dict[str, Any]:
     return {
         "id": event_id,
@@ -314,19 +347,9 @@ class FakeGoogle:
             if item is None:
                 return _json(404, {"error": {"code": 404}})
             if q.get("format", [""])[0] == "full":
-                return _json(
-                    200,
-                    {
-                        "id": item["id"],
-                        "payload": {
-                            "mimeType": "multipart/alternative",
-                            "parts": [
-                                {"mimeType": "text/plain", "body": {"data": _b64(item["body"])}},
-                                {"mimeType": "text/html", "body": {"data": _b64("<p>html</p>")}},
-                            ],
-                        },
-                    },
-                )
+                fields = q.get("fields", [""])[0]
+                depth = fields.count("parts(") if fields else 99
+                return _json(200, {"id": item["id"], "payload": _full(item["body"], depth)})
             return _json(200, self._meta(item, wanted, snippet=True))
         if rest.startswith("threads/"):
             thread_id = rest.removeprefix("threads/")
