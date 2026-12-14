@@ -81,7 +81,7 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   - Connections page, Today briefing card, briefing option in Automations.
   - Migration 0005 (`integrations`, `oauth_states`, `workflow_runs`).
 
-- Phase 6 MVP-β (ADR-0016, in progress):
+- Phase 6 MVP-β (ADR-0016, complete; docs/phase-6-report.md):
   - 6.1 Workflow engine (coded steps: collect, condition, approval, model, act; one job
     per step, outbox-style), daily briefing moved onto it; untrusted-data wrapper can no
     longer be closed from inside (`core/untrusted.py`).

@@ -11,7 +11,7 @@ from tests.support.push_stub import FakePush, decrypt, verify_vapid
 
 # RFC 8291, section 5 and Appendix A.
 PLAINTEXT = b"When I grow up, I want to be a watermelon"
-AUTH = "BTBZMqHH6r4Tts7J_aSIgg"
+AUTH = "BTBZMqHH6r4Tts7J_aSIgg"  # gitleaks:allow - RFC 8291 Appendix A test vector
 UA_PRIVATE = "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94"
 UA_PUBLIC = (
     "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"

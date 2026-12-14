@@ -2,7 +2,7 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Durum: Faz 5 — MVP-α (pre-alpha).** Yalnızca "Mevcut özellikler"
+> **Durum: Faz 6 — MVP-β (pre-alpha).** Yalnızca "Mevcut özellikler"
 > başlığındaki işlevler var. Geri kalan her şey *planlanan* tasarımdır.
 
 [English README](README.md)
@@ -46,13 +46,24 @@ Apple Silicon macOS ve Docker Desktop üzerinde test edildi:
 - Günlük özet otomasyonu: bugünün takvimi ve yaklaşan hedefler; gerçek verilere karşı
   denetlenen kısa bir özet (uydurma toplantı ya da saat yok); Bugün sayfasında ve
   bildirim olarak
+- Salt okunur Gmail (aynı Google bağlantısı, izin yetenek bazında seçilir) ve teklif
+  takibi akışı: yanıtsız gönderilmiş teklifler → senin incelemen → orijinal metne karşı
+  denetlenen (yeni fiyat, tarih, link ya da adres eklenemez) ve SimAI'de kalan taslaklar;
+  maili sen gönderirsin
+- Küçük bir workflow motoru (koşullu ve onay adımlı, kodla tanımlı adımlar)
+- Tarayıcı başına Web Push bildirimleri (yalnızca başlık ve bağlantı; sessiz saatlere uyar)
+- Başlık uyarılı RSS/Atom kaynakları; dış isteklerde SSRF koruması
+- Streamable HTTP üzerinden uzak MCP araçları: her aracı sen inceleyip açarsın; sunucu
+  aracı değiştirirse yeniden kapanır
+- Üçüncü taraf içerik (mail, kaynaklar, MCP çıktısı) veri olarak işlenir: bunu okuyan
+  çalışmalar hassas ya da uzak eylemlerden önce onay ister
 - Çökmeye dayanıklı arka plan çalışmaları: ayrı bir worker süreci; çöken bir çalışma
   araç çağrılarını tekrarlamadan kaldığı yerden devam eder
 - Her model ve araç çağrısı için yalnızca eklemeli, hash zincirli ve doğrulanabilir denetim kaydı
 - Docker Compose geliştirme ortamı, CI yapılandırması ve güvenlik kontrolleri
 
-Tek harici entegrasyon salt okunur Google Takvim; bkz.
-[docs/integrations/google.md](docs/integrations/google.md) ve [ROADMAP.md](ROADMAP.md).
+Entegrasyonlar: Google Takvim ve Gmail (salt okunur), RSS kaynakları, uzak MCP
+sunucuları; bkz. [docs/integrations/](docs/integrations/) ve [ROADMAP.md](ROADMAP.md).
 
 ## Hızlı başlangıç (yalnızca yerel geliştirme)
 
@@ -65,8 +76,8 @@ Ardından http://localhost:8080 adresini aç ve `api` loglarında yazan kurulum 
 
 ## Planlanan yetenekler (geliştirilmedi)
 
-- Harici olay kaynakları (webhook, e-posta, RSS) ve Web Push bildirimleri
-- Gmail için salt okunur entegrasyon (MVP-β), MCP daha sonra
+- Gelen webhook'lar; MCP OAuth ve sandbox içinde stdio MCP sunucuları
+- Masaüstü ve mobil Companion uygulamaları
 - Docker Compose ile kurulum: geliştirme için macOS, üretim için Linux VPS
 
 ## Güvenlik ve gizlilik yaklaşımı

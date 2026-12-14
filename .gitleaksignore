@@ -1,0 +1,3 @@
+# Public test vector from RFC 8291 Appendix A (the "auth" value; not a secret), from 2b796f2.
+# The line now carries an inline gitleaks:allow; this entry covers the history.
+2b796f227712f1f13498032a4d69b27f02446266:backend/tests/unit/test_webpush.py:generic-api-key:14

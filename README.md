@@ -2,7 +2,7 @@
 
 **Your AI. Your Memory. Your Control.**
 
-> **Status: Phase 5 — MVP-α (pre-alpha).** Only the features listed under
+> **Status: Phase 6 — MVP-β (pre-alpha).** Only the features listed under
 > "Current features" exist. Everything else describes the *intended* design.
 
 [Türkçe README](README.tr.md)
@@ -43,18 +43,29 @@ Tested on Apple Silicon macOS with Docker Desktop:
 - A daily briefing automation: today's calendar and upcoming goals, a short summary
   checked against the real data (no invented meetings or times), on the Today page and
   as a notification
+- Gmail, read-only (same Google connection, permission chosen per capability) and a
+  quote follow-up workflow: unanswered sent quotes → your review → drafts checked
+  against the original (no new prices, dates, links or addresses) that stay in SimAI;
+  you send them yourself
+- A small workflow engine (coded steps with conditions and approval steps)
+- Web Push notifications per browser (title and link only; quiet hours respected)
+- RSS/Atom feeds with title alerts, behind an outbound SSRF guard
+- Remote MCP tools over Streamable HTTP: each tool reviewed and turned on by you,
+  disabled again if the server changes it
+- Third-party content (mail, feeds, MCP output) is handled as data: runs that read it
+  ask for approval before sensitive or remote actions
 - Crash-safe background runs: a separate worker process; a run interrupted by a crash
   resumes without repeating tool calls
 - An append-only, hash-chained audit log of every model and tool call, with verification
 - A Docker Compose development stack, CI configuration, and security checks
 
-The only external integration is Google Calendar (read-only); see
-[docs/integrations/google.md](docs/integrations/google.md) and [ROADMAP.md](ROADMAP.md).
+Integrations: Google Calendar and Gmail (read-only), RSS feeds, remote MCP servers; see
+[docs/integrations/](docs/integrations/) and [ROADMAP.md](ROADMAP.md).
 
 ## Planned capabilities (not implemented)
 
-- External event sources (webhooks, email, RSS) and Web Push notifications
-- Read-only Gmail integration (MVP-β), MCP later
+- Incoming webhooks; MCP OAuth and sandboxed stdio MCP servers
+- Desktop and mobile companion apps
 - Docker Compose deployment for macOS (dev) and Linux VPS (prod)
 
 ## Architecture at a glance

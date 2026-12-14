@@ -1,7 +1,7 @@
 # ADR-0016: Workflow engine, Gmail, quote follow-up, Web Push, RSS and remote MCP (Phase 6)
 
-Status: Accepted (2026-12-14; owner decisions recorded below). Sections are added as each
-part of Phase 6 lands.
+Status: Accepted (2026-12-14; owner decisions recorded below). Complete with 6.1–6.5
+(2026-12-15); results in docs/phase-6-report.md.
 
 ## Context
 MVP-β adds the second real integration (Gmail, read-only), a second workflow (quote
@@ -175,3 +175,10 @@ skipped as "over budget" on paid models. The minimum is now the smaller of the t
 - New workflows are code changes with tests, not configuration. That is deliberate
   for the MVP: deterministic logic stays in code and every step is reviewed.
 - The engine has no parallel branches and no loops. Conditions jump forward only.
+- Third-party text has one boundary (`core/untrusted.py`) and owner-chosen URLs one
+  guard (`core/netguard.py`); new integrations must use both.
+- The tool set is no longer static: remote tools come and go with owner decisions and
+  remote changes. Approvals stay bound to the exact definition through `schema_hash`.
+- SimAI never writes to Gmail. Sending stays a manual step for the owner, and a future
+  "send" feature would need a new scope and a new ADR.
+- MCP OAuth, stdio servers and non-tool MCP features are deferred.
