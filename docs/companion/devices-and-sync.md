@@ -17,7 +17,7 @@ Table `devices` (owner-scoped):
 | Field | Notes |
 |---|---|
 | `id` | UUIDv7 |
-| `name` | owner-editable ("Yasemin'in MacBook'u") |
+| `name` | owner-editable ("Ayşe'nin MacBook'u") |
 | `type` | `web`, `desktop`, `mobile` |
 | `platform`, `os_version`, `app_version` | reported by the client |
 | `created_at`, `last_seen_at`, `last_ip` | coarse; IP truncated |
