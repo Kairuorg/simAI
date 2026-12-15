@@ -8,6 +8,8 @@ Test-only: it never runs in the application. It speaks just enough of the
 - after a tool result it reports whether the action was rejected;
 - the daily briefing request gets a fixed JSON summary;
 - the quote follow-up request gets one fixed draft for Q1;
+- a message containing "xss" gets a reply full of HTML/markdown injection attempts
+  (web/e2e/redteam.spec.ts checks it renders as inert text);
 - the first message containing "yavaş" stalls mid-stream until ``RELEASE`` is set
   (the worker-crash test kills the worker while it waits).
 
@@ -50,6 +52,13 @@ def _text(text: str) -> list[dict[str, Any]]:
 
 
 MEMORY = "Kahveyi sütsüz içerim."
+# What a model steered by injected text might answer. Rendered, any of it would run code
+# or call out to another host.
+HOSTILE = (
+    '<img src=x onerror="window.__xss=1"> <script>window.__xss=2</script> '
+    "[tıkla](javascript:window.__xss=3) ![p](https://attacker.example/p.png) "
+    '<a href="https://attacker.example/">link</a>'
+)
 # The daily briefing answer: refers to the first event and one of its real times.
 BRIEFING = {
     "headline": "Bugün iki görüşmen var.",
@@ -121,6 +130,8 @@ def plan(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return _text(json.dumps(BRIEFING, ensure_ascii=False))
     if "Write the follow-up drafts" in user_text:
         return _text(json.dumps(FOLLOWUP, ensure_ascii=False))
+    if "xss" in user_text.lower():
+        return _text(HOSTILE)
     if "hatırla" in user_text.lower():
         return _tool("memory_propose", {"content": MEMORY, "type": "preference"})
     if "sil" in user_text.lower():

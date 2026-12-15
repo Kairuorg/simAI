@@ -147,8 +147,10 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   `X-Forwarded-For`. (Docker Desktop on macOS still hides client addresses at the port
   forwarder; Linux hosts keep them.)
 - Security (Phase 7): a notification link is kept only if it is a path inside the app;
-  `javascript:`, other origins (`//host`, `/\\host`) and control characters are dropped
-  on the server, not just in the UI.
+  `javascript:`, other origins (`//host`, `/\host`) and control characters are dropped
+  on the server, not just in the UI. An E2E test (`web/e2e/redteam.spec.ts`) shows that
+  HTML and markdown injection in model replies, notification titles and companion bubbles
+  stays inert text: no script runs, nothing loads from another host, no CSP violation.
 - Rule condition `contains` now ignores Turkish letter case ("FİYAT" matches "fiyat");
   `casefold()` turned "İ" into "i" + a combining dot.
 - Expired memories are now hard-deleted by the maintenance job (Phase 3 gap).
