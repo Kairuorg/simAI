@@ -103,8 +103,9 @@ evals/     datasets/ (synthetic only)
 examples/  docs/{architecture,adr,integrations,deployment,security,companion}  .github/
 desktop/  (Companion C2, proposed) Tauri 2 app
 mobile/   (Companion C4, proposed) Expo / React Native app
-packages/ (Companion C1, proposed) shared TypeScript: companion-state, companion-protocol,
-          api-client, design-tokens, character-assets (npm workspaces)
+packages/ shared TypeScript, no dependencies, imported as source via aliases (ADR-0019):
+          companion-state, companion-protocol (C1); more (api-client, design-tokens,
+          character assets) when desktop/mobile need them
 ```
 
 ## 6. Key design documents

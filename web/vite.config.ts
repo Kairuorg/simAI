@@ -11,8 +11,20 @@ const API_TARGET = process.env.SIMAI_DEV_API_TARGET ?? "http://localhost:8080";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // Shared companion packages (no npm workspace: imported as source).
+      "@simai/companion-state": fileURLToPath(
+        new URL("../packages/companion-state/src/index.ts", import.meta.url),
+      ),
+      "@simai/companion-protocol": fileURLToPath(
+        new URL("../packages/companion-protocol/src/v1.ts", import.meta.url),
+      ),
+    },
+  },
   server: {
+    fs: { allow: [".", "../packages"] },
     host: "127.0.0.1",
     port: 5173,
     strictPort: true,
@@ -29,5 +41,8 @@ export default defineConfig({
     },
   },
   build: { sourcemap: false, target: "es2023" },
-  test: { environment: "jsdom", include: ["src/**/*.test.ts?(x)"] },
+  test: {
+    environment: "jsdom",
+    include: ["src/**/*.test.ts?(x)", "../packages/*/src/**/*.test.ts"],
+  },
 });

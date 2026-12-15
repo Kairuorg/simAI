@@ -5,7 +5,18 @@
 export const PROTOCOL_VERSION = 1;
 
 export type Activity = "thinking" | "reading" | "writing" | "researching" | "working";
-export type ServerState = "waiting_approval" | "error" | "paused" | "notification" | "success" | "writing" | "reading" | "researching" | "thinking" | "working" | "idle";
+export type ServerState =
+  | "waiting_approval"
+  | "error"
+  | "paused"
+  | "notification"
+  | "success"
+  | "writing"
+  | "reading"
+  | "researching"
+  | "thinking"
+  | "working"
+  | "idle";
 export type TaskKind = "chat" | "automation" | "workflow" | "briefing" | "followup" | "other";
 export type Resolution = "approved" | "rejected" | "expired";
 

@@ -3,6 +3,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavIcon, type IconName } from "@/components/nav-icons";
 import { NotificationBell } from "@/components/notification-bell";
+import { CompanionStatus } from "@/components/sim/companion-status";
 import { Preferences, Wordmark } from "@/components/preferences";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/tr";
@@ -220,6 +221,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
               </Link>
             </div>
             <div className="ml-auto flex items-center gap-2">
+              <CompanionStatus />
               <NotificationBell />
             </div>
           </div>

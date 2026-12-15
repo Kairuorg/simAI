@@ -1,7 +1,13 @@
 # Companion protocol (server ↔ clients)
 
-Status: **Approved design (Companion Phase 0, 2026-12-15).** Extends ADR-0006 (SSE) and
-[event-schemas.md](../architecture/event-schemas.md); nothing here is implemented.
+Status: **Approved design (Companion Phase 0, 2026-12-15); v1 implemented in Companion
+Phase 1 ([ADR-0019](../adr/0019-companion-web-character-c1.md)).** Extends ADR-0006 (SSE)
+and [event-schemas.md](../architecture/event-schemas.md).
+
+Implemented in C1: `GET /api/stream?v=1`, `GET /api/companion/snapshot`,
+`POST /api/companion/seen`, and the `task.*`, `approval.*`, `notification.*`,
+`agent.state_changed` and `stream.resync` events. Not yet: `memory.updated`,
+`goal.updated`, `device.*`, `X-SimAI-Client`/426, and the §6 commands.
 
 ## 1. Transport decision
 
@@ -61,7 +67,13 @@ already exist; the stream maps them to one `task.*` shape.
   notifications, goals summary) and continues from the snapshot's `last_event_id`.
 - `agent.state_changed` also carries its own `seq`; a client never moves back to an
   older presence.
-- Keep-alive comment every 15 s (as today); the client treats 45 s of silence as a
+- Resume position: the `Last-Event-ID` header, or `?after=N` (a new `EventSource` cannot
+  set the header, so the web client uses the query parameter). A position the server
+  no longer has, or one newer than its latest event, also gets `stream.resync`.
+- Keep-alive: a named `ping` event (`event: ping`, `data: {}`) every 15 s. It is an event
+  rather than an SSE comment because `EventSource` hides comments and the client's
+  watchdog must see it. Each keep-alive also checks the session; a signed-out session's
+  stream closes. The client treats 45 s of silence as a
   drop → `reconnecting` (exponential backoff 1 s → 30 s, jitter) → `offline` after
   3 failed attempts (still retrying).
 
@@ -70,10 +82,10 @@ already exist; the stream maps them to one `task.*` shape.
 - `GET /api/stream?v=1`; the server serves v1 and v2 side by side when v2 arrives, for
   at least one minor release. Unknown `type`s are ignored by clients (forward
   compatible). Removing a field or changing its meaning is a new version.
-- Schemas are Pydantic models in `simai/core/events/companion/v1.py`; JSON Schema is
-  exported in CI and generated into TypeScript (`packages/companion-protocol`), so web,
-  desktop and mobile share one typed definition. CI fails if the generated types are
-  stale.
+- Schemas are Pydantic models in `simai/stream/schema_v1.py`. They are generated into
+  TypeScript (`packages/companion-protocol/src/v1.ts`, by
+  `backend/tools/gen_companion_protocol.py`), so web, desktop and mobile share one typed
+  definition. A backend test fails if the generated types are stale.
 - Every client sends `X-SimAI-Client: <app>/<version>`; the server can answer
   `426 Upgrade Required` with the minimum supported version.
 

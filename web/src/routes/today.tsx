@@ -1,7 +1,9 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/app-shell";
+import { SimCharacter } from "@/components/sim/sim-character";
 import { Card } from "@/components/ui/field";
+import { useCompanion } from "@/features/companion/companion-provider";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/tr";
 import { api } from "@/lib/api";
@@ -14,6 +16,43 @@ const STATUS: { label: MessageKey; ready: boolean }[] = [
   { label: "today.status.proactive", ready: true },
   { label: "today.status.integrations", ready: true },
 ];
+
+/** The character large, with what it is doing and the latest message. */
+function CompanionCard() {
+  const { t } = useI18n();
+  const companion = useCompanion();
+  if (!companion?.enabled) return null;
+  const bubble = companion.bubble;
+  return (
+    <Card>
+      <div className="flex items-center gap-4" data-testid="today-companion">
+        <SimCharacter
+          state={companion.state}
+          character={companion.character}
+          still={companion.still}
+          size={96}
+        />
+        <div className="min-w-0 space-y-1">
+          <p className="text-xs uppercase tracking-wide text-muted">
+            {t("companion.today.title", { name: companion.assistantName })}
+          </p>
+          <p className="text-lg font-medium" aria-live="polite">
+            {companion.label}
+          </p>
+          {bubble ? (
+            <button
+              type="button"
+              className="text-left text-sm text-accent underline"
+              onClick={companion.openBubble}
+            >
+              {"raw" in bubble.text ? bubble.text.raw : t(bubble.text.key, bubble.text.vars)}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 export function TodayPage() {
   const { t } = useI18n();
@@ -38,6 +77,7 @@ export function TodayPage() {
             {t("today.signedInAs", { email: user?.email ?? "" })}
           </p>
         </div>
+        <CompanionCard />
         <Card>
           {profile.onboarding_completed ? (
             <p className="text-sm">

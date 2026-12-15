@@ -110,11 +110,17 @@ class AccountStream:
             if not batch:
                 if not await self._signed_in():
                     return  # signed out or expired: the client reconnects and gets 401
-                yield ": keep-alive\n\n"
+                # A named event (not a comment) so the browser's watchdog sees it.
+                yield "event: ping\ndata: {}\n\n"
             fresh = await self._presence(seq)
             if _facts(fresh) != _facts(sent):
                 sent = fresh
                 yield _presence_message(sent)
+
+
+def resume_from(header: str | None, after: int) -> str:
+    """The resume position: the ``Last-Event-ID`` header wins, else ``after`` (0 = none)."""
+    return header or (str(after) if after else "")
 
 
 @router.get("/stream")
@@ -125,17 +131,20 @@ async def account_stream(
     runtime: RuntimeDep,
     settings: SettingsDep,
     v: int = Query(default=1, ge=1, le=1),
+    after: int = Query(default=0, ge=0),
 ) -> StreamingResponse:
     """Server-sent events for every client of the owner (v1).
 
-    ``Last-Event-ID`` resumes after a drop; if that event was purged the stream starts
-    with ``stream.resync`` and the client reloads the snapshot.
+    ``Last-Event-ID`` (or ``after``, for a client that opens a new EventSource) resumes
+    after a drop; if that event was purged the stream starts with ``stream.resync`` and
+    the client reloads the snapshot. A ``ping`` event every 15 s lets clients detect a
+    silent drop.
     """
     del v  # only v1 exists; the parameter pins the client's expectation
     session = await AccountStream.open(
         db,
         owner_id=current.user.id,
-        last_event_id=request.headers.get("last-event-id", ""),
+        last_event_id=resume_from(request.headers.get("last-event-id"), after),
         maker=request.app.state.sessionmaker,
         bus=runtime.client_bus,
         session_id=current.session.id,

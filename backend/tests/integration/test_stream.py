@@ -12,7 +12,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from simai.api.deps import session_policy
-from simai.api.routes.companion import AccountStream
+from simai.api.routes.companion import AccountStream, resume_from
 from simai.auth import tokens
 from simai.auth.models import User
 from simai.core.clock import utcnow
@@ -295,6 +295,8 @@ async def test_purge_keeps_a_window_per_owner(
 
 async def test_stream_requires_a_session(settings: Settings, db: AsyncSession) -> None:
     async with running(settings, db, ScriptedProvider()) as env:
+        bad = await env.client.get("/api/stream", params={"v": 2})
+        assert bad.status_code == 422  # only v1 exists
         env.client.cookies.clear()
         assert (await env.client.get("/api/stream")).status_code == 401
         assert (await env.client.get("/api/companion/snapshot")).status_code == 401
@@ -326,6 +328,50 @@ async def test_signed_out_stream_ends_at_keepalive(settings: Settings, db: Async
         messages = account.messages()
         (presence,) = await _take(messages, 1)
         assert presence["data"]["state"] == "paused"  # the emergency stop is shown
+        await messages.aclose()
+
+
+def test_resume_position_prefers_the_header() -> None:
+    assert resume_from("17", 5) == "17"
+    assert resume_from(None, 5) == "5"
+    assert resume_from("", 0) == ""
+
+
+async def test_stream_accepts_after_and_refuses_negative(
+    settings: Settings, db: AsyncSession
+) -> None:
+    async with running(settings, db, ScriptedProvider()) as env:
+        bad = await env.client.get("/api/stream", params={"v": 1, "after": -1})
+        assert bad.status_code == 422
+
+
+async def test_keepalive_is_a_named_ping_event(
+    settings: Settings, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(stream, "KEEPALIVE_SECONDS", 0.05)
+    async with running(settings, db, ScriptedProvider()) as env:
+        session_id = tokens.digest(env.client.cookies["simai_session"])
+
+        async def connected() -> bool:
+            return False
+
+        async with env.app.state.sessionmaker() as own:
+            account = await AccountStream.open(
+                own,
+                owner_id=env.user_id,
+                last_event_id="",
+                maker=env.app.state.sessionmaker,
+                bus=env.runtime.client_bus,
+                session_id=session_id,
+                policy=session_policy(env.app.state.settings),
+                emergency_stop=False,
+                disconnected=connected,
+            )
+        messages = account.messages()
+        assert await anext(messages) == "retry: 3000\n\n"
+        assert (await anext(messages)).startswith("data: ")  # presence first
+        ping = await asyncio.wait_for(anext(messages), timeout=5)
+        assert ping == "event: ping\ndata: {}\n\n"
         await messages.aclose()
 
 

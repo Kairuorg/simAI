@@ -1,0 +1,10 @@
+{
+  "name": "@simai/companion-protocol",
+  "private": true,
+  "version": "0.1.0-dev",
+  "type": "module",
+  "description": "Companion protocol v1 types, generated from backend/src/simai/stream/schema_v1.py.",
+  "exports": {
+    ".": "./src/v1.ts"
+  }
+}

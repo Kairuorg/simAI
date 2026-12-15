@@ -85,10 +85,18 @@ def _interface(model: type[BaseModel]) -> str:
     return "\n".join(lines)
 
 
+def _alias(name: str, members: list[str]) -> str:
+    """A union type, wrapped the way prettier (printWidth 100) prints it."""
+    line = f"export type {name} = {' | '.join(members)};"
+    if len(line) <= 100:
+        return line
+    return f"export type {name} =\n" + "\n".join(f"  | {m}" for m in members) + ";"
+
+
 def render() -> str:
     out = [HEADER, f"export const PROTOCOL_VERSION = {v1.VERSION};", ""]
     for name, args in ALIASES.items():
-        out.append(f"export type {name} = {' | '.join(_json(a) for a in args)};")
+        out.append(_alias(name, [_json(a) for a in args]))
     out.append("")
     for model in MODELS:
         out.extend([_interface(model), ""])

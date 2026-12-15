@@ -1,6 +1,15 @@
 # Companion State Machine
 
-Status: **Approved design (Companion Phase 0, 2026-12-15).** Nothing here is implemented.
+Status: **Approved design (Companion Phase 0, 2026-12-15); implemented for the web in
+Companion Phase 1 ([ADR-0019](../adr/0019-companion-web-character-c1.md)).**
+
+C1 notes:
+- `derive`, `nextChange` (when the state will next change, for a single timer) and
+  `settle` (minimum dwell) are in `packages/companion-state`.
+- `waiting_event` is defined, but has no priority row yet: no server fact reports it
+  until goals/workflows can wait for external events.
+- `listening` is wired as a local fact but always false until voice (C6).
+- Server Presence is in `backend/src/simai/companion/presence.py`.
 
 The character shows what the SimAI server is really doing. It never animates work
 that is not happening, never looks successful after a failure, and "sleeping" never

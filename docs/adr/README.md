@@ -24,3 +24,4 @@ Status values: Proposed, Accepted, Superseded. All Phase 0 ADRs were **accepted*
 | 0016 | MVP-β (Phase 6): workflow engine, Gmail read-only, quote follow-up, Web Push, RSS, remote MCP; untrusted-data boundary fix | Accepted |
 | 0017 | Companion architecture: one server agent, state machine, account-wide event stream, device registry and native auth, step-up | Accepted |
 | 0018 | Companion client technology: Tauri 2 (Electron fallback), Expo, SVG character, local voice, direct push | Accepted |
+| 0019 | Companion C1: account stream (`simai.stream`), Presence as facts, shared TS packages without workspaces, generated protocol types, style-only personality | Accepted |

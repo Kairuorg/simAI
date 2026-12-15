@@ -1,0 +1,649 @@
+/* Companion character "Sim" (concept D, docs/companion/concepts/index.html).
+   Every state is a set of data-* attributes; CSS animations only (no frame loop).
+   [data-still] stops every animation: page hidden, idle for 30 s, sleeping, offline,
+   animation "off" or the OS asks for reduced motion. */
+.sim {
+  --sim-ink: #1f1a17;
+  --sim-approval: #c2410c;
+  --sim-ok: #15803d;
+  --sim-error: #b42318;
+  --sim-off: #9a9ba1;
+  overflow: visible;
+}
+[data-theme="dark"] .sim {
+  --sim-approval: #fb923c;
+  --sim-ok: #4ade80;
+  --sim-error: #f97066;
+  --sim-off: #5c5e66;
+}
+.sim .skin {
+  fill: var(--skin);
+  stroke: rgba(0, 0, 0, 0.08);
+  stroke-width: 1.5;
+}
+.sim .hair-back *,
+.sim .bangs {
+  fill: var(--hair);
+}
+.sim .h-buns,
+.sim .h-tails,
+.sim .h-bob,
+.sim .h-braids {
+  display: none;
+}
+.sim[data-hair="buns"] .h-buns,
+.sim[data-hair="tails"] .h-tails,
+.sim[data-hair="bob"] .h-bob,
+.sim[data-hair="braids"] .h-braids {
+  display: inline;
+}
+.sim .h-braids .bseg {
+  stroke: color-mix(in srgb, var(--hair) 62%, #000);
+  stroke-width: 0.9;
+}
+.sim .eye {
+  fill: var(--sim-ink);
+  transition:
+    transform 0.35s ease,
+    opacity 0.25s;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sim .eye.glint {
+  fill: #fff;
+}
+.sim .lid,
+.sim .happy,
+.sim .flat {
+  fill: none;
+  stroke: var(--sim-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.sim .tone {
+  transition:
+    stroke 0.3s,
+    fill 0.3s;
+}
+.sim[data-tone="accent"] .tone {
+  stroke: var(--color-accent);
+}
+.sim[data-tone="accent"] .tonefill {
+  fill: var(--color-accent);
+}
+.sim[data-tone="approval"] .tone {
+  stroke: var(--sim-approval);
+}
+.sim[data-tone="approval"] .tonefill {
+  fill: var(--sim-approval);
+}
+.sim[data-tone="ok"] .tone {
+  stroke: var(--sim-ok);
+}
+.sim[data-tone="ok"] .tonefill {
+  fill: var(--sim-ok);
+}
+.sim[data-tone="error"] .tone {
+  stroke: var(--sim-error);
+}
+.sim[data-tone="error"] .tonefill {
+  fill: var(--sim-error);
+}
+.sim[data-tone="off"] .tone {
+  stroke: var(--sim-off);
+}
+.sim[data-tone="off"] .tonefill {
+  fill: var(--sim-off);
+}
+
+/* eyes */
+.sim[data-eyes="closed"] .eye,
+.sim[data-eyes="happy"] .eye,
+.sim[data-eyes="flat"] .eye {
+  opacity: 0;
+}
+.sim[data-eyes="closed"] .lid,
+.sim[data-eyes="happy"] .happy,
+.sim[data-eyes="flat"] .flat {
+  opacity: 1;
+}
+.sim[data-eyes="up"] .eye {
+  transform: translate(2px, -4px);
+}
+.sim[data-eyes="wide"] .eye {
+  transform: scale(1.18);
+}
+.sim[data-eyes="down"] .eye {
+  transform: translate(0, 3px) scaleY(0.8);
+}
+.sim[data-eyes="open"] .eye {
+  animation: sim-blink 5s infinite;
+}
+.sim[data-eyes="scan"] .eye {
+  animation: sim-scan 1.6s ease-in-out infinite;
+}
+.sim[data-eyes="look"] .eye {
+  animation: sim-look 6s ease-in-out infinite;
+}
+
+/* body */
+.sim .bodyg {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.sim[data-motion="breathe"] .bodyg {
+  animation: sim-breathe 4s ease-in-out infinite;
+}
+.sim[data-motion="slow"] .bodyg {
+  animation: sim-breathe 7s ease-in-out infinite;
+}
+.sim[data-motion="hop"] .bodyg {
+  animation: sim-hop 0.9s ease-out 1;
+}
+.sim[data-motion="nudge"] .bodyg {
+  animation: sim-nudge 1.4s ease-in-out infinite;
+}
+.sim[data-motion="shake"] .bodyg {
+  animation: sim-shake 0.5s ease-in-out 2;
+}
+.sim[data-playful="true"][data-motion="hop"] .bodyg {
+  animation: sim-squash 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) 1;
+}
+.sim[data-playful="true"][data-motion="breathe"] .bodyg {
+  animation: sim-breathefun 3.5s ease-in-out infinite;
+}
+.sim[data-playful="true"][data-motion="shake"] .bodyg {
+  animation: sim-shakefun 0.45s ease-in-out 3;
+}
+.sim[data-playful="true"][data-motion="tilt"] .bodyg {
+  animation: sim-tilt 2.4s ease-in-out infinite;
+}
+.sim[data-playful="true"][data-motion="dance"] .bodyg {
+  animation: sim-dance 1.1s ease-in-out 2;
+}
+.sim .bow {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sim[data-motion="hop"] .bow,
+.sim[data-motion="dance"] .bow {
+  animation: sim-bow 0.6s ease-in-out 2;
+}
+
+/* status indicator */
+.sim .ring {
+  fill: none;
+  stroke-width: 2.5;
+  transform-box: view-box;
+  transform-origin: 60px 64px;
+  transition: opacity 0.3s;
+}
+.sim .dotg,
+.sim .ripple {
+  transform-box: view-box;
+  transform-origin: 60px 64px;
+}
+.sim .ripple {
+  fill: none;
+  stroke-width: 2;
+  opacity: 0;
+}
+.sim[data-ring="orbit-slow"] .dotg {
+  animation: sim-spin 9s linear infinite;
+}
+.sim[data-ring="orbit-fast"] .dotg {
+  animation: sim-spin 1.8s linear infinite;
+}
+.sim[data-ring="orbit-search"] .dotg {
+  animation: sim-spin 1.1s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+.sim[data-ring="trace"] .dotg {
+  animation: sim-trace 1.2s ease-in-out infinite alternate;
+}
+.sim[data-ring="hold"] .dot {
+  animation: sim-pulse 1.3s ease-in-out infinite;
+}
+.sim[data-ring="pulse"] .ring {
+  animation: sim-ringpulse 0.9s ease-out 1;
+}
+.sim[data-ring="ripple"] .ripple {
+  animation: sim-ripple 1.4s ease-out infinite;
+}
+.sim[data-ring="ripple"] .ripple.r2 {
+  animation-delay: 0.45s;
+}
+.sim[data-ring="dashed"] .ring {
+  stroke-dasharray: 4 7;
+}
+.sim[data-ring="dashed-spin"] .ring {
+  stroke-dasharray: 4 7;
+  animation: sim-spin 3s linear infinite;
+}
+.sim[data-ring="broken"] .ring {
+  stroke-dasharray: 60 14 40 200;
+}
+.sim[data-ring="off"] .ring,
+.sim[data-ring="off"] .dot {
+  opacity: 0.25;
+}
+
+/* playful face layer */
+.sim .fun,
+.sim .fx {
+  display: none;
+}
+.sim[data-playful="true"] .fun,
+.sim[data-playful="true"] .fx {
+  display: inline;
+}
+.sim .brow {
+  fill: none;
+  stroke: color-mix(in srgb, var(--hair) 75%, #000);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 0.3s,
+    opacity 0.3s;
+}
+.sim .cheek {
+  fill: #f28b82;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.sim .m {
+  fill: none;
+  stroke: var(--sim-ink);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.sim .m-grin {
+  fill: var(--sim-ink);
+}
+.sim .m-o {
+  fill: var(--sim-ink);
+  stroke: none;
+}
+.sim .tongue {
+  fill: #e0607a;
+  stroke: none;
+}
+.sim .sweat {
+  fill: #7cc4f2;
+  opacity: 0;
+}
+.sim .fx circle {
+  fill: var(--color-muted);
+  opacity: 0;
+}
+.sim .fx text {
+  font:
+    700 11px ui-sans-serif,
+    system-ui,
+    sans-serif;
+  fill: var(--color-muted);
+  opacity: 0;
+}
+.sim .fx text.big {
+  font-size: 15px;
+}
+.sim .fx .fx-bang {
+  font-size: 24px;
+}
+.sim .fx .fx-q {
+  font-size: 22px;
+}
+.sim .fx .fx-bang,
+.sim .fx .fx-q {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.sim[data-mouth="smile"] .m-smile,
+.sim[data-mouth="grin"] .m-grin,
+.sim[data-mouth="o"] .m-o,
+.sim[data-mouth="side"] .m-side,
+.sim[data-mouth="tongue"] .m-tongue,
+.sim[data-mouth="wavy"] .m-wavy,
+.sim[data-mouth="flat"] .m-flat,
+.sim[data-mouth="sleep"] .m-sleep {
+  opacity: 1;
+}
+.sim[data-brows="hidden"] .brow {
+  opacity: 0;
+}
+.sim[data-brows="up"] .brow {
+  transform: translateY(-3px);
+}
+.sim[data-brows="down"] .bl {
+  transform: translateY(2px) rotate(14deg);
+}
+.sim[data-brows="down"] .br {
+  transform: translateY(2px) rotate(-14deg);
+}
+.sim[data-brows="worried"] .bl {
+  transform: translateY(-1px) rotate(-16deg);
+}
+.sim[data-brows="worried"] .br {
+  transform: translateY(-1px) rotate(16deg);
+}
+.sim[data-brows="quirk"] .br {
+  transform: translateY(-5px) rotate(-10deg);
+}
+.sim[data-cheeks="true"] .cheek {
+  opacity: 0.3;
+}
+.sim[data-fx="sweat"] .sweat {
+  opacity: 1;
+  animation: sim-drip 1.6s ease-in infinite;
+}
+.sim[data-fx="dots"] .fx-dots circle {
+  opacity: 1;
+  animation: sim-dot 1.5s ease-in-out infinite;
+}
+.sim[data-fx="dots"] .fx-dots circle:nth-child(2) {
+  animation-delay: 0.25s;
+}
+.sim[data-fx="dots"] .fx-dots circle:nth-child(3) {
+  animation-delay: 0.5s;
+}
+.sim[data-fx="z"] .fx-z text {
+  opacity: 1;
+  animation: sim-zz 3s ease-in-out infinite;
+}
+.sim[data-fx="z"] .fx-z text.big {
+  animation-delay: 1.5s;
+}
+.sim[data-fx="bang"] .fx-bang {
+  opacity: 1;
+  animation: sim-pop 0.5s ease-out 1;
+}
+.sim[data-fx="question"] .fx-q {
+  opacity: 1;
+  animation: sim-bob 1.6s ease-in-out infinite;
+}
+
+/* still: the pose stays, nothing moves */
+.sim[data-still="true"],
+.sim[data-still="true"] * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sim,
+  .sim * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes sim-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes sim-scan {
+  0%,
+  100% {
+    transform: translateX(-3px);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+@keyframes sim-look {
+  0%,
+  30% {
+    transform: none;
+  }
+  36%,
+  55% {
+    transform: translateX(-3px);
+  }
+  61%,
+  80% {
+    transform: translateX(3px);
+  }
+  86% {
+    transform: none;
+  }
+  93% {
+    transform: scaleY(0.1);
+  }
+  96%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes sim-breathe {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.025);
+  }
+}
+@keyframes sim-hop {
+  0% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-10px);
+  }
+  70% {
+    transform: translateY(0) scaleY(0.96);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes sim-nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes sim-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+@keyframes sim-squash {
+  0% {
+    transform: none;
+  }
+  15% {
+    transform: scale(1.1, 0.86);
+  }
+  45% {
+    transform: translateY(-16px) scale(0.93, 1.08);
+  }
+  70% {
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+  85% {
+    transform: scale(0.97, 1.03);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes sim-breathefun {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: scale(0.98, 1.035);
+  }
+}
+@keyframes sim-shakefun {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-5px) rotate(-4deg);
+  }
+  75% {
+    transform: translateX(5px) rotate(4deg);
+  }
+}
+@keyframes sim-tilt {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(-3deg);
+  }
+}
+@keyframes sim-dance {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateY(-9px) rotate(-10deg);
+  }
+  40% {
+    transform: none;
+  }
+  60% {
+    transform: translateY(-9px) rotate(10deg);
+  }
+  80% {
+    transform: none;
+  }
+}
+@keyframes sim-bow {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: rotate(-14deg);
+  }
+  70% {
+    transform: rotate(14deg);
+  }
+}
+@keyframes sim-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes sim-trace {
+  from {
+    transform: rotate(-35deg);
+  }
+  to {
+    transform: rotate(35deg);
+  }
+}
+@keyframes sim-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes sim-ringpulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes sim-ripple {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+@keyframes sim-drip {
+  0% {
+    transform: translateY(-2px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+}
+@keyframes sim-dot {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes sim-zz {
+  0% {
+    transform: translate(0, 4px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(7px, -9px);
+    opacity: 0;
+  }
+}
+@keyframes sim-pop {
+  0% {
+    transform: scale(0.2);
+  }
+  60% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes sim-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(6deg);
+  }
+}

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { AppShell } from "@/components/app-shell";
+import { CharacterCard, PersonalityCard } from "@/components/sim/companion-settings";
 import { Button } from "@/components/ui/button";
 import { Card, ErrorText, Field, Input, Select } from "@/components/ui/field";
 import { useI18n } from "@/i18n/i18n";
@@ -101,7 +102,13 @@ export function AssistantPage() {
           </form>
         </Card>
         <p className="text-xs text-muted">{t("assistant.priceNote")}</p>
-        {profile.onboarding_completed ? <ProactiveCard /> : null}
+        {profile.onboarding_completed ? (
+          <>
+            <PersonalityCard />
+            <CharacterCard />
+            <ProactiveCard />
+          </>
+        ) : null}
       </div>
     </AppShell>
   );

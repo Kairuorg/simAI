@@ -13,6 +13,9 @@ test("mobile menu opens as a drawer, navigates and closes", async ({ page }) => 
   await page.getByRole("button", { name: "Giriş yap" }).click();
   await expect(page.getByRole("heading", { name: "Bugün" })).toBeVisible();
 
+  // The character stays in the phone header, next to the bell.
+  await expect(page.getByTestId("companion-status")).toBeVisible();
+
   // The desktop sidebar is hidden; only the menu button is shown.
   await expect(page.getByRole("link", { name: "Kaynaklar" })).toHaveCount(0);
   const open = page.getByRole("button", { name: "Menüyü aç" });

@@ -101,6 +101,25 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
     validation, rug-pull detection (daily and on demand) with notification, dynamic
     tools in the registry, policy rule "remote tool in a tainted run needs approval",
     MCP page. Migration 0010.
+- Sidebar navigation with groups, and a mobile drawer.
+- Companion Phase 1, the web character "Sim" (ADR-0019; docs/companion/c1-report.md):
+  - An account-wide event stream (`simai.stream`):
+    - `client_events` written in the same transaction as the change, `pg_notify`;
+    - `GET /api/stream?v=1` with resume (`Last-Event-ID` or `after`), `stream.resync`,
+      a `ping` event and a session check;
+    - replay window of 7 days or 10,000 events.
+  - Server Presence (`simai.companion`), `GET /api/companion/snapshot` and
+    `POST /api/companion/seen`.
+  - A new `activity` tag on tools.
+  - Protocol types generated into `packages/companion-protocol`. Migration 0011.
+  - Personality and character settings: fixed options, a style-only prompt block, and
+    an import-linter rule that keeps profile out of policy. Migration 0012.
+  - `packages/companion-state`: states, expressions, labels, `derive`/`nextChange`/
+    `settle`.
+  - The SVG character in the header (with a panel), on Today and in the settings
+    preview. It renders with CSS only and stops when hidden, idle or with Reduce Motion.
+  - Speech bubbles for approvals, failures, finished chats and workflows, and
+    notifications. They respect quiet hours.
 
 ### Changed
 - ADR-0012's in-process run execution and in-memory SSE bus are replaced by the worker

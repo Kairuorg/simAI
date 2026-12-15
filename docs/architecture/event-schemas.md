@@ -43,3 +43,24 @@ All inter-module events share a versioned envelope, defined as Pydantic models i
 
 Transport: the `events` table plus `LISTEN/NOTIFY` for low-latency wakeups. There
 is no external broker.
+
+## Client events (Companion, implemented in C1)
+
+Events for clients (web character, later desktop and mobile) are a separate, smaller
+catalogue with their own envelope: `{v, id, type, occurred_at, data}`. They live in the
+`client_events` table (module `simai.stream`). Each one is written in the same
+transaction as the change it reports, and announced with `pg_notify` on
+`simai_client_events`.
+
+| Wire type | Producer |
+|---|---|
+| `task.created`, `task.started`, `task.progress`, `task.completed`, `task.failed` | harness (chat and automation runs), workflows |
+| `approval.requested`, `approval.resolved` | policy (tool approvals), workflows (reviews) |
+| `notification.created`, `notification.read` | notify |
+| `errors.seen` | companion |
+| `agent.state_changed` (not stored; computed per connection) | api stream |
+| `stream.resync` (not stored) | api stream |
+
+The full protocol is in [companion/protocol.md](../companion/protocol.md). The schemas
+are in `simai/stream/schema_v1.py`, and the TypeScript is generated into
+`packages/companion-protocol`.

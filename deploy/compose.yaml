@@ -129,6 +129,7 @@ services:
       context: ../web
       additional_contexts:
         caddyconf: ./caddy
+        packages: ../packages   # shared companion TypeScript (imported as source)
     image: simai-web:dev
     user: "65534:65534"
     networks: [frontend]

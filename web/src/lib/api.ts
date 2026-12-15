@@ -1,3 +1,5 @@
+import type { Snapshot } from "@simai/companion-protocol";
+
 export type Locale = "tr" | "en";
 
 export interface User {
@@ -59,6 +61,33 @@ export interface Profile {
   effective_model: string;
   onboarding_completed: boolean;
 }
+
+/** Text style only; never read by the policy engine. Options are fixed server-side. */
+export interface Personality {
+  style: "professional" | "research" | "peer" | "everyday" | "minimal";
+  formality: "sen" | "siz";
+  length: "short" | "normal" | "detailed";
+  humour: "none" | "light";
+  greeting: boolean;
+}
+
+export interface Character {
+  hair_style: "buns" | "braids" | "tails" | "bob";
+  hair_color: "#5a3825" | "#2b1d14" | "#8a4b2a" | "#c9a063" | "#1f1f24";
+  skin: "#e8b98f" | "#f3d2b3" | "#c68a5e" | "#8d5a3b";
+  playfulness: "calm" | "playful";
+  animation: "full" | "reduced" | "off";
+  bubbles: boolean;
+}
+
+export const DEFAULT_CHARACTER: Character = {
+  hair_style: "buns",
+  hair_color: "#5a3825",
+  skin: "#e8b98f",
+  playfulness: "playful",
+  animation: "full",
+  bubbles: true,
+};
 
 export interface ModelInfo {
   id: string;
@@ -580,6 +609,20 @@ export const api = {
   deleteSuppression: (id: string) =>
     apiFetch<undefined>(`/api/memory/suppressions/${encodeURIComponent(id)}`, {
       method: "DELETE",
+    }),
+  companionSnapshot: () => apiFetch<Snapshot>("/api/companion/snapshot"),
+  companionSeen: () => apiFetch<undefined>("/api/companion/seen", { method: "POST" }),
+  personality: () => apiFetch<Personality>("/api/profile/personality"),
+  savePersonality: (value: Personality) =>
+    apiFetch<Personality>("/api/profile/personality", {
+      method: "PUT",
+      body: JSON.stringify(value),
+    }),
+  character: () => apiFetch<Character>("/api/profile/character"),
+  saveCharacter: (value: Character) =>
+    apiFetch<Character>("/api/profile/character", {
+      method: "PUT",
+      body: JSON.stringify(value),
     }),
   approvals: (status?: "pending") =>
     apiFetch<Approval[]>(`/api/approvals${status ? `?status=${status}` : ""}`),

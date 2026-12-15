@@ -1,7 +1,8 @@
 # SimAI Companion — Phase 0 design set
 
-Status: **Approved by the owner on 2026-12-15** (C0 design). No Companion code is
-written before core Phase 6 ends and the owner starts Phase C1 (see [phases.md](phases.md)).
+Status: **Approved by the owner on 2026-12-15** (C0 design). C1 (web character) is
+implemented: see [c1-report.md](c1-report.md) and ADR-0019. Later phases need the
+owner's approval (see [phases.md](phases.md)).
 
 SimAI Companion is the face of the one SimAI agent on the web, desktop and mobile. The
 server is the brain: it runs every task, holds all memory and decides all permissions.

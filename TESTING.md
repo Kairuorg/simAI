@@ -209,6 +209,49 @@ never call Google.
 - `web/e2e/mcp.spec.ts`: metadata address refused in the UI, add the fake server, review
   tools (unsupported one cannot be enabled), enable with a category, turn off, remove.
 
+## Companion tests (Companion Phase 1)
+
+- `tests/unit/test_companion.py`: Presence for synthetic facts (each fact alone, every
+  competing pair, a failed run never yields `success`, transient states end, most
+  important active task), task kinds and links, generated TypeScript is current.
+- `tests/unit/test_personality.py`: fixed options only, defaults on invalid stored data,
+  the style block built from fixed lines, and the policy engine unaffected by style.
+- `tests/integration/test_stream.py`:
+  - task, approval, workflow-review and notification events in order;
+  - no content in `data`;
+  - resume by `Last-Event-ID` and `?after=`, and `stream.resync`;
+  - other owners' events stay hidden;
+  - purge;
+  - ping and session check;
+  - `v=2` refused.
+- Regenerate `packages/companion-protocol/src/v1.ts` after a schema change with
+  `cd backend && PYTHONPATH=src uv run python tools/gen_companion_protocol.py`.
+- `packages/companion-state/src/derive.test.ts` (run by the web `npm test`):
+  - every priority row and every pair of competing states, table-driven;
+  - `nextChange`;
+  - the 600 ms dwell and the states that bypass it.
+- `web/src/features/companion/stream.test.ts`: a fake `EventSource` with a fake clock
+  checks:
+  - dedupe and stale presence;
+  - resume with `after=`;
+  - 45 s silence → `reconnecting` → `offline`, and it keeps retrying;
+  - resync;
+  - backoff.
+- `web/src/features/companion/bubbles.test.ts`: which events speak, quiet hours,
+  disabled bubbles, no bubble about the current page, merging.
+- `web/src/components/sim/sim-character.test.tsx`: every state renders with its
+  expression and a screen-reader label; still pose when animation is off.
+- `web/e2e/companion.spec.ts`:
+  - approval → `waiting_approval` in < 1 s, measured from the approval's
+    `created_at`;
+  - the bubble opens the run;
+  - the panel counts;
+  - offline → `reconnecting` → `offline` → resume, and the missed approval's bubble
+    still appears;
+  - quiet hours silence bubbles but not the state;
+  - personality and character settings are saved;
+  - idle CPU with the character on and off (`SIMAI_E2E_IDLE_SECONDS`, default 20).
+
 ## Security checks
 
 ```bash

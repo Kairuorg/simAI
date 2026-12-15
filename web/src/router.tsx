@@ -20,13 +20,23 @@ import { FollowupsPage } from "@/routes/followups";
 import { MemoryPage } from "@/routes/memory";
 import { NotificationsPage } from "@/routes/notifications";
 import { TodayPage } from "@/routes/today";
+import { CompanionProvider } from "@/features/companion/companion-provider";
 import { api } from "@/lib/api";
 
 interface RouterContext {
   queryClient: QueryClient;
 }
 
-const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Outlet });
+function RootLayout() {
+  // One account stream for the whole session: it survives page changes.
+  return (
+    <CompanionProvider>
+      <Outlet />
+    </CompanionProvider>
+  );
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({ component: RootLayout });
 
 async function setupRequired(qc: QueryClient): Promise<boolean> {
   const status = await qc.ensureQueryData({ queryKey: ["setup-status"], queryFn: api.setupStatus });
