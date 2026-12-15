@@ -26,6 +26,8 @@ from simai.tools.models import ToolCall
 from tests.fakes import ScriptedProvider, call, reply
 from tests.integration.runtime_env import running
 
+# The app's own worker also runs a retention pass soon after it starts, so it may delete
+# rows before the explicit call below: tests check the resulting state, not the counts.
 POLICY = SessionPolicy(idle_ttl=timedelta(hours=24), absolute_ttl=timedelta(days=30))
 PRIVACY = Path(__file__).resolve().parents[3] / "PRIVACY.md"
 
@@ -101,8 +103,7 @@ async def test_runs_lose_content_after_30_days_and_go_after_13_months(
 
         await db.execute(update(Run).values(ended_at=utcnow() - timedelta(days=31)))
         await db.commit()
-        result = await run_retention(db, settings, POLICY)
-        assert result.runs_forgotten == 1 and result.runs_deleted == 0
+        await run_retention(db, settings, POLICY)
         db.expire_all()
         run = (await db.execute(select(Run))).scalar_one()
         assert run.checkpoint["messages"] == [] and run.usage  # status and cost stay
@@ -114,8 +115,7 @@ async def test_runs_lose_content_after_30_days_and_go_after_13_months(
         await db.execute(update(Run).values(ended_at=utcnow() - timedelta(days=401)))
         await db.execute(update(UsageRecord).values(created_at=utcnow() - timedelta(days=401)))
         await db.commit()
-        result = await run_retention(db, settings, POLICY)
-        assert result.runs_deleted == 1 and result.usage_deleted >= 1
+        await run_retention(db, settings, POLICY)
         for model in (Run, ToolCall, Approval, UsageRecord):
             assert (await db.execute(select(model))).first() is None, model
 
@@ -130,14 +130,15 @@ async def test_sessions_setup_codes_and_challenges(settings: Settings, db: Async
         )
         db.add(Challenge(id="d" * 64, purpose="login", data={}, expires_at=utcnow()))
         await db.commit()
-        result = await run_retention(db, settings, POLICY)
-        assert result.challenges_deleted == 1
+        await run_retention(db, settings, POLICY)
+        ids = set((await db.execute(select(Challenge.id))).scalars())
+        assert ids == {"d" * 64}  # the one that expired 2 days ago is gone
         # Setup codes go once used; the session ended today and stays for now.
         assert (await db.execute(select(SetupToken))).first() is None
         assert (await db.execute(select(UserSession))).first() is not None
         await db.execute(update(UserSession).values(revoked_at=utcnow() - timedelta(days=31)))
         await db.commit()
-        assert (await run_retention(db, settings, POLICY)).sessions_deleted == 1
+        await run_retention(db, settings, POLICY)
         assert (await db.execute(select(UserSession))).first() is None
         assert (await db.execute(select(SetupToken))).first() is None
 
