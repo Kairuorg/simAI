@@ -16,7 +16,7 @@ from datetime import timedelta
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from simai.audit import service as audit
@@ -557,3 +557,16 @@ async def mark_interrupted(db: AsyncSession, *, run_id: uuid.UUID | None = None)
         .returning(ToolCall.id)
     )
     return len(executing.all()) + len(proposed.all())
+
+
+async def redact_runs(db: AsyncSession, run_ids: list[uuid.UUID]) -> None:
+    """Retention: drop parameters and results of these runs' calls (hashes stay)."""
+    if run_ids:
+        await db.execute(
+            update(ToolCall).where(ToolCall.run_id.in_(run_ids)).values(params={}, result=None)
+        )
+
+
+async def delete_for_runs(db: AsyncSession, run_ids: list[uuid.UUID]) -> None:
+    if run_ids:
+        await db.execute(delete(ToolCall).where(ToolCall.run_id.in_(run_ids)))

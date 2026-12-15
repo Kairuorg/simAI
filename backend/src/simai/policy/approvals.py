@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from simai.core.clock import utcnow
@@ -239,3 +239,14 @@ async def list_for_owner(
     if run_id is not None:
         query = query.where(Approval.run_id == run_id)
     return list((await db.execute(query.order_by(Approval.created_at.desc()).limit(100))).scalars())
+
+
+async def redact_runs(db: AsyncSession, run_ids: list[uuid.UUID]) -> None:
+    """Retention: drop the parameter preview of these runs' approvals."""
+    if run_ids:
+        await db.execute(update(Approval).where(Approval.run_id.in_(run_ids)).values(display={}))
+
+
+async def delete_for_runs(db: AsyncSession, run_ids: list[uuid.UUID]) -> None:
+    if run_ids:
+        await db.execute(delete(Approval).where(Approval.run_id.in_(run_ids)))

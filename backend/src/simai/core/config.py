@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     # Sensitive account changes (second factors, password) need a sign-in or step-up
     # this recent.
     reauth_window_minutes: int = 10
+    # Retention (PRIVACY.md). Audit entries younger than 30 days are never deleted (the
+    # database trigger enforces that floor whatever this says).
+    audit_retention_days: int = Field(default=180, ge=30)
+    run_content_retention_days: int = Field(default=30, ge=1)
+    run_retention_days: int = Field(default=400, ge=30)  # about 13 months
+    session_retention_days: int = Field(default=30, ge=1)
+    retention_interval_seconds: float = Field(default=86_400.0, gt=0)
     setup_token_ttl_minutes: int = 60
     log_level: str = "INFO"
 

@@ -133,6 +133,13 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   sessions signed out on factor changes, optional passkey for risky approvals bound to
   the action, `python -m simai reset-mfa`, auth audit events (`auth.*`), a Security page
   and an HTTPS-without-MFA banner. Migration 0013.
+- Phase 7 retention: a daily pass deletes audit entries after 180 days through a narrow
+  trigger path (checkpoint, a transaction flag, never entries younger than 30 days),
+  strips run transcripts, tool payloads and approval previews after 30 days, deletes
+  run records and the usage ledger after about 13 months, ended sessions after 30
+  days, used setup codes and old sign-in challenges; it also verifies the audit chain
+  and notifies the owner if it is broken. A test ties every table to a PRIVACY.md row.
+  Migration 0014.
 - Policy `[remote] sensitive` (default `require_approval` from `confidential`): a remote
   (MCP) tool call needs approval while the run holds confidential or restricted data.
 
@@ -141,6 +148,9 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   and the PostgreSQL-backed bus (ADR-0014).
 
 ### Fixed
+- Privacy (Phase 7): PRIVACY.md promised 180 days for the audit log and 30 days for raw
+  tool payloads, but nothing deleted them; sessions, setup codes and the usage ledger
+  grew without limit. Now enforced (see Added).
 - Security (Phase 7): a replayed tool call (same idempotency key after a crash, or a
   resumed call that had already finished) returned third-party output unwrapped and
   without tainting the run. The stored result now records whether it is untrusted, and

@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from simai.context.models import ContextSnapshot
@@ -123,3 +123,8 @@ async def get_snapshot(
             )
         )
     ).scalar_one_or_none()
+
+
+async def delete_snapshots(db: AsyncSession, run_ids: list[uuid.UUID]) -> None:
+    if run_ids:
+        await db.execute(delete(ContextSnapshot).where(ContextSnapshot.run_id.in_(run_ids)))

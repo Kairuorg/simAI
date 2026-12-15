@@ -109,3 +109,20 @@ sessions, password). See ADR-0020.
   `docker compose exec api python -m simai reset-mfa --email you@example.com`
   removes every second factor and signs all sessions out. The action is audited.
 - With HTTPS and no second factor, every page shows a banner until one is added.
+
+## Retention (Phase 7)
+
+The worker runs a retention pass once a day (and soon after it starts). Rules and
+defaults are listed in [PRIVACY.md](PRIVACY.md#retention-defaults-configurable).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SIMAI_AUDIT_RETENTION_DAYS` | `180` | Audit entries older than this are deleted (minimum 30; the database refuses younger ones). |
+| `SIMAI_RUN_CONTENT_RETENTION_DAYS` | `30` | Transcripts, tool parameters/results and approval previews of finished runs. |
+| `SIMAI_RUN_RETENTION_DAYS` | `400` | Run records and the usage ledger (cost report history). |
+| `SIMAI_SESSION_RETENTION_DAYS` | `30` | Ended sign-in sessions. |
+| `SIMAI_RETENTION_INTERVAL_SECONDS` | `86400` | How often the pass runs. |
+
+The same pass verifies the audit hash chain; if it is broken the owner gets a
+high-priority notification. Purged audit entries leave a checkpoint (`audit_checkpoints`,
+itself append-only), and verification starts from it.

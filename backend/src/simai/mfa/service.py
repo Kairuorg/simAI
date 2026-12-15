@@ -469,3 +469,11 @@ class Mfa:
         await db.execute(delete(Challenge).where(Challenge.owner_id == owner_id))
         await db.execute(delete(SecuritySettings).where(SecuritySettings.owner_id == owner_id))
         await db.flush()
+
+
+async def purge_challenges(db: AsyncSession, *, keep: timedelta = timedelta(days=1)) -> int:
+    """Delete challenges that expired more than ``keep`` ago (the caller commits)."""
+    result = await db.execute(
+        delete(Challenge).where(Challenge.expires_at < utcnow() - keep).returning(Challenge.id)
+    )
+    return len(result.all())

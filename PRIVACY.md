@@ -28,23 +28,36 @@ is subject to its terms. SimAI will:
 
 | Data | Default retention |
 |---|---|
+| Account and assistant settings (email, password hash, language, time zone, assistant name, personality, character, memory and security settings) | until the account is deleted |
+| Sign-in sessions (browser, IP address, times) | 30 days after they end (sign-out, expiry or idle timeout) |
+| Setup codes (digest only) | deleted once used or expired |
+| Second factors (TOTP secret encrypted in the vault, passkey public keys and counters, recovery-code digests) | until you remove them (or `reset-mfa`) |
+| Sign-in steps and passkey challenges (digests, random challenges) | 1 day after they expire |
+| Encrypted secrets (Google tokens, MCP bearer tokens, TOTP secrets, the push key) | until what they belong to is removed |
 | Conversations | until deleted by the user |
+| Notes | until deleted |
+| Goals | until deleted |
 | Memory | until deleted, or until `expires_at` (then hard-deleted by the maintenance job) |
+| Agent run transcripts, tool parameters and results, approval previews (raw tool payloads) | 30 days after the run ends (`SIMAI_RUN_CONTENT_RETENTION_DAYS`); then only status, cost, errors and hashes remain |
+| Agent run records (status, cost, errors, hashes, which memories were used, by id) | about 13 months (`SIMAI_RUN_RETENTION_DAYS`, 400) |
+| Model usage ledger (model, tokens, cost) | about 13 months, for the cost report |
 | Live run events (streamed text for SSE) | 10 minutes after the run ends (1 day at most) |
 | Companion stream events (`client_events`: ids, kinds, statuses, short titles and links; no message text, mail, memory or tool output) | 7 days, at most 10,000 per owner |
 | Notifications | read: 30 days; unread: 90 days; or until deleted |
 | Background jobs (ids only) | 7 days after they finish |
 | Events and rule firings (trigger data, e.g. goal titles) | 30 days after processing |
+| Automations (rules and schedules) | until deleted |
 | Daily briefings: calendar/goal snapshot and the briefing run's transcript | 30 days (the notification follows the notification rules) |
 | Quote follow-ups (quote subject, recipient, draft text) | closed: 30 days; open drafts: 60 days |
 | Quote follow-up runs (the found quotes with Gmail's snippet and, after approval, the selected quote texts) and the drafting run's transcript | 30 days |
 | Web Push subscriptions (push service URL, browser keys, device label) | until you remove the device, or the browser unsubscribes |
+| Web Push server key (VAPID; private key encrypted in the vault) | until the account is deleted |
+| RSS feed subscriptions (URL, title, polling state) | until you remove the feed |
 | RSS feed items (title, link, date, 500-char plain-text summary) | 30 days by item date; at most 500 per feed; deleted with the feed |
 | MCP servers and tool definitions (URL, tool names, descriptions, schemas); bearer token encrypted in the vault | until you remove the server |
-| Google OAuth tokens (encrypted in the vault) | until you disconnect (then also revoked at Google) |
+| Connections (provider, account label, scopes, status) and Google OAuth tokens (encrypted in the vault) | until you disconnect (then also revoked at Google) |
 | Pending OAuth authorizations | 10 minutes |
-| Audit log | 180 days |
-| Raw tool payloads | 30 days |
+| Audit log | 180 days (`SIMAI_AUDIT_RETENTION_DAYS`). Entries younger than 30 days can never be deleted (database trigger); a checkpoint keeps the remaining chain verifiable, and the chain is checked daily (a break notifies the owner) |
 | Backups | 14 days rolling |
 
 ## Deletion

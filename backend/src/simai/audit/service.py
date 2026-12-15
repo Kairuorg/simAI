@@ -7,12 +7,13 @@ linear. Details are redacted with the same rules as logs before they are stored.
 import json
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from simai.audit.models import AuditEntry
+from simai.audit.models import AuditCheckpoint, AuditEntry
 from simai.core.clock import utcnow
 from simai.core.hashing import hash_json
 from simai.core.logging import redact_value
@@ -79,18 +80,59 @@ class ChainStatus:
     ok: bool
     checked: int
     first_bad_id: int | None = None
+    # Entries up to this id were purged by retention; the chain is checked from there.
+    since_id: int | None = None
+
+
+async def _checkpoint(db: AsyncSession) -> AuditCheckpoint | None:
+    return (
+        await db.execute(select(AuditCheckpoint).order_by(AuditCheckpoint.id.desc()).limit(1))
+    ).scalar_one_or_none()
 
 
 async def verify_chain(db: AsyncSession) -> ChainStatus:
-    prev = GENESIS
+    checkpoint = await _checkpoint(db)
+    prev = checkpoint.through_hash if checkpoint else GENESIS
+    since = checkpoint.through_id if checkpoint else None
     checked = 0
-    rows = await db.stream_scalars(select(AuditEntry).order_by(AuditEntry.id))
+    query = select(AuditEntry).order_by(AuditEntry.id)
+    rows = await db.stream_scalars(query)
     async for entry in rows:
-        if entry.prev_hash != prev or _entry_hash(entry) != entry.hash:
-            return ChainStatus(ok=False, checked=checked, first_bad_id=entry.id)
+        # A purged entry still present, or a gap/edit anywhere after the checkpoint.
+        if (since is not None and entry.id <= since) or (
+            entry.prev_hash != prev or _entry_hash(entry) != entry.hash
+        ):
+            return ChainStatus(ok=False, checked=checked, first_bad_id=entry.id, since_id=since)
         prev = entry.hash
         checked += 1
-    return ChainStatus(ok=True, checked=checked)
+    return ChainStatus(ok=True, checked=checked, since_id=since)
+
+
+async def purge_before(db: AsyncSession, cutoff: datetime) -> int:
+    """Delete entries older than ``cutoff`` from the start of the chain (the caller
+    commits). A checkpoint keeps the last purged hash, so the rest still verifies."""
+    await db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": _LOCK_KEY})
+    last = (
+        await db.execute(
+            select(AuditEntry.id, AuditEntry.hash)
+            .where(AuditEntry.ts < cutoff)
+            .order_by(AuditEntry.id.desc())
+            .limit(1)
+        )
+    ).one_or_none()
+    if last is None:
+        return 0
+    count = (
+        await db.execute(
+            select(func.count()).select_from(AuditEntry).where(AuditEntry.id <= last.id)
+        )
+    ).scalar_one()
+    db.add(AuditCheckpoint(through_id=last.id, through_hash=last.hash, purged=count))
+    await db.flush()
+    await db.execute(text("SET LOCAL simai.audit_purge = 'on'"))
+    await db.execute(delete(AuditEntry).where(AuditEntry.id <= last.id))
+    await db.execute(text("SET LOCAL simai.audit_purge = 'off'"))
+    return count
 
 
 async def recent(

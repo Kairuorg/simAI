@@ -41,7 +41,12 @@ async def audit_log(
 async def verify_audit(_: SessionDep, db: DbDep) -> dict[str, Any]:
     result = await audit.verify_chain(db)
     await db.commit()
-    return {"ok": result.ok, "checked": result.checked, "first_bad_id": result.first_bad_id}
+    return {
+        "ok": result.ok,
+        "checked": result.checked,
+        "first_bad_id": result.first_bad_id,
+        "since_id": result.since_id,
+    }
 
 
 @router.get("/usage")

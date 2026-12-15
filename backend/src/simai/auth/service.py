@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from simai.auth import passwords, tokens
@@ -325,3 +325,21 @@ async def find_user(db: AsyncSession, email: str) -> User | None:
     return (
         await db.execute(select(User).where(User.email == email.strip().lower()))
     ).scalar_one_or_none()
+
+
+async def purge(db: AsyncSession, policy: SessionPolicy, *, keep: timedelta) -> int:
+    """Delete sessions that ended (revoked, expired or idle) more than ``keep`` ago, and
+    setup codes that were used or expired."""
+    now = utcnow()
+    ended = (
+        (UserSession.revoked_at < now - keep)
+        | (UserSession.expires_at < now - keep)
+        | (UserSession.last_seen_at < now - policy.idle_ttl - keep)
+    )
+    sessions = await db.execute(delete(UserSession).where(ended).returning(UserSession.id))
+    codes = await db.execute(
+        delete(SetupToken)
+        .where(SetupToken.used_at.is_not(None) | (SetupToken.expires_at < now))
+        .returning(SetupToken.id)
+    )
+    return len(sessions.all()) + len(codes.all())

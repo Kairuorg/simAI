@@ -14,6 +14,7 @@ from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from simai.auth import service as auth
 from simai.core.config import Settings
 from simai.core.db import create_engine, create_sessionmaker
 from simai.core.pg import Listener, advisory_lock
@@ -24,6 +25,7 @@ from simai.jobs.worker import Handler, Worker
 from simai.notify import service as notify
 from simai.proactive import engine as proactive_engine
 from simai.runtime import Runtime, build_runtime
+from simai.runtime.retention import retention_task
 from simai.stream import service as stream
 from simai.vault.keyring import Keyring
 from simai.workflows import engine as workflow_engine
@@ -78,6 +80,7 @@ class Background:
             *(scheduled or []),
         ]
         self._last_maintenance = 0.0
+        self._last_retention: float | None = None  # first pass soon after start
 
     async def run(self, stop: asyncio.Event) -> None:
         await self.listener.start()
@@ -108,6 +111,10 @@ class Background:
         if now - self._last_maintenance >= self.runtime.settings.maintenance_interval_seconds:
             self._last_maintenance = now
             await self.maintenance()
+        interval = self.runtime.settings.retention_interval_seconds
+        if self._last_retention is None or now - self._last_retention >= interval:
+            self._last_retention = now
+            await _guarded(self._retention)
         await self.listener.ensure()
 
     async def maintenance(self) -> None:
@@ -120,6 +127,14 @@ class Background:
         await _guarded(runtime.workflows.expire)
         await _guarded(runtime.mcp.refresh_due)
         await _guarded(self._purge)
+
+    async def _retention(self) -> None:
+        s = self.runtime.settings
+        policy = auth.SessionPolicy(
+            idle_ttl=timedelta(hours=s.session_idle_ttl_hours),
+            absolute_ttl=timedelta(hours=s.session_absolute_ttl_hours),
+        )
+        await retention_task(self._sessionmaker, s, policy)
 
     async def _memory_backfill(self) -> None:
         async with self._sessionmaker() as db:
