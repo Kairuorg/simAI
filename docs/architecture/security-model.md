@@ -42,7 +42,12 @@ output, document text) enters its context. In a tainted run:
 
 - every `external_comm` and `sensitive_read` call requires approval, at any autonomy level;
 - outbound URLs whose host comes from untrusted content are blocked unless the user allowlists the host;
-- memory writes derived from the run are forced to `pending`.
+- memory writes derived from the run are forced to `pending`;
+- remote (MCP) tools need approval (`[remote] tainted`).
+
+Independently of taint, a remote tool needs approval while the run holds
+`confidential` or `restricted` data (`[remote] sensitive`, Phase 7), so such data cannot
+leave through MCP arguments unseen.
 
 This is the structural defence against indirect prompt injection. Prompt-level
 delimiting ("spotlighting") is added as defence in depth, never as the only control.
@@ -56,6 +61,9 @@ delimiting ("spotlighting") is added as defence in depth, never as the only cont
   approval. Expired or used approvals are rejected.
 - The user can approve, reject, request edits, or cancel the task.
 - Approvals survive restarts because they live in Postgres.
+- Optional (ADR-0020): approving an `external_comm`, `destructive`, `financial` or
+  `privileged` action also needs a passkey assertion bound to that approval's id and
+  `action_hash`.
 
 ## Data classification and routing
 
@@ -81,7 +89,15 @@ sending. Users see per-endpoint which classes may be sent.
   first account (prevents setup hijacking).
 - The server refuses to bind to a non-loopback interface unless HTTPS (via the
   proxy) and auth are configured.
-- TOTP or passkeys are planned for Phase 7.
+- Second factors (Phase 7, ADR-0020): TOTP, passkeys (user verification required, so a
+  passkey alone signs in) and 10 single-use recovery codes. A right password alone
+  only returns a 5-minute, single-use challenge when a factor exists.
+- Step-up: changing factors, recovery codes, the password or the approval setting
+  needs a sign-in or re-authentication within 10 minutes; with a factor, only a factor
+  counts. Factor and password changes sign all other sessions out.
+- Rate limits per IP (the real client address behind Caddy, `SIMAI_TRUSTED_PROXIES`)
+  and, for second-factor guesses, per account.
+- Lost every factor: `python -m simai reset-mfa --email …` on the server (audited).
 
 ## Secrets
 

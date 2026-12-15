@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { ActivityPage } from "@/routes/activity";
 import { AssistantPage } from "@/routes/assistant";
+import { SecurityPage } from "@/routes/security";
 import { LoginPage, SetupPage } from "@/routes/auth-pages";
 import { ChatPage } from "@/routes/chat";
 import { AutomationsPage } from "@/routes/automations";
@@ -80,6 +81,13 @@ const assistantRoute = createRoute({
   path: "/assistant",
   beforeLoad: requireUser,
   component: AssistantPage,
+});
+
+const securityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/security",
+  beforeLoad: requireUser,
+  component: SecurityPage,
 });
 
 const activityRoute = createRoute({
@@ -199,6 +207,7 @@ export function buildRouter(queryClient: QueryClient) {
       indexRoute,
       chatRoute,
       assistantRoute,
+      securityRoute,
       memoryRoute,
       goalsRoute,
       automationsRoute,

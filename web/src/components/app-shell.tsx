@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavIcon, type IconName } from "@/components/nav-icons";
@@ -21,7 +21,8 @@ type NavTarget =
   | "/integrations"
   | "/mcp"
   | "/activity"
-  | "/assistant";
+  | "/assistant"
+  | "/security";
 
 interface NavItem {
   to: NavTarget;
@@ -66,6 +67,7 @@ const GROUPS: NavGroup[] = [
 const FOOTER: NavItem[] = [
   { to: "/activity", label: "nav.activity", icon: "activity" },
   { to: "/assistant", label: "nav.assistant", icon: "assistant" },
+  { to: "/security", label: "nav.security", icon: "security" },
 ];
 
 function NavLink({ item }: { item: NavItem }) {
@@ -129,6 +131,22 @@ function SidebarContent() {
         </button>
       </div>
     </div>
+  );
+}
+
+/** On an internet-facing (https) server, nag until the account has a second factor. */
+function MfaBanner() {
+  const { t } = useI18n();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const security = useQuery({ queryKey: ["security"], queryFn: api.security, staleTime: 60_000 });
+  if (!security.data?.recommend_mfa || pathname === "/security") return null;
+  return (
+    <p role="alert" className="mb-6 rounded-md border border-danger p-3 text-sm">
+      {t("security.recommend")}{" "}
+      <Link to="/security" className="text-accent underline">
+        {t("security.recommend.link")}
+      </Link>
+    </p>
   );
 }
 
@@ -226,7 +244,10 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
             </div>
           </div>
         </header>
-        <main className={cn("mx-auto w-full flex-1 px-4 py-8", width)}>{children}</main>
+        <main className={cn("mx-auto w-full flex-1 px-4 py-8", width)}>
+          <MfaBanner />
+          {children}
+        </main>
       </div>
       {open ? <MobileDrawer onClose={() => setOpen(false)} /> : null}
     </div>

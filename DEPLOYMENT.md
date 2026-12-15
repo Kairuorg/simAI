@@ -91,3 +91,21 @@ Setup: [docs/integrations/google.md](docs/integrations/google.md).
 
 The redirect URI registered at Google must be `SIMAI_PUBLIC_URL` +
 `/api/integrations/google/callback`.
+
+## Account security (Phase 7)
+
+Second factors are set up on the **Security** page (TOTP, passkeys, recovery codes,
+sessions, password). See ADR-0020.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SIMAI_REAUTH_WINDOW_MINUTES` | `10` | How recent a sign-in or step-up must be for sensitive account changes. |
+| `SIMAI_TRUSTED_PROXIES` | `127.0.0.1` | Addresses whose `X-Forwarded-For` uvicorn trusts. Compose sets `*` (the API port is never published; Caddy overwrites the header). |
+
+- Passkeys are bound to the host of `SIMAI_PUBLIC_URL`. Changing the host makes them
+  unusable; TOTP and recovery codes keep working.
+- TOTP needs the master key (the secret is sealed in the vault).
+- Locked out (device and recovery codes lost):
+  `docker compose exec api python -m simai reset-mfa --email you@example.com`
+  removes every second factor and signs all sessions out. The action is audited.
+- With HTTPS and no second factor, every page shows a banner until one is added.

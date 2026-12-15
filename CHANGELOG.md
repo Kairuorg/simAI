@@ -127,6 +127,12 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   catalogue with a compromised (scripted) model, exfiltration-channel tests, a golden
   list of built-in tools (category, output class, trust flags, owning module) and an
   IDOR sweep that a second account runs against every id route in the OpenAPI document.
+- Phase 7 account security (ADR-0020): TOTP (QR via segno), passkeys (WebAuthn via
+  py_webauthn; passkey-only sign-in), 10 single-use recovery codes, a two-step login,
+  step-up for sensitive changes, password change, session list and sign-out, other
+  sessions signed out on factor changes, optional passkey for risky approvals bound to
+  the action, `python -m simai reset-mfa`, auth audit events (`auth.*`), a Security page
+  and an HTTPS-without-MFA banner. Migration 0013.
 - Policy `[remote] sensitive` (default `require_approval` from `confidential`): a remote
   (MCP) tool call needs approval while the run holds confidential or restricted data.
 

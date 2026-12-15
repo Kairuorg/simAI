@@ -9,6 +9,51 @@ export interface User {
   timezone: string;
 }
 
+export type FactorMethod = "totp" | "passkey" | "recovery";
+
+/** The password was right; a second factor is needed to finish signing in. */
+export interface MfaRequired {
+  mfa_required: true;
+  mfa_token: string;
+  methods: FactorMethod[];
+}
+
+export interface PasskeyInfo {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  backed_up: boolean;
+}
+
+export interface SecurityStatus {
+  mfa_enabled: boolean;
+  totp: boolean;
+  passkeys: PasskeyInfo[];
+  recovery_codes_left: number;
+  passkey_for_risky_approvals: boolean;
+  reauth_until: string | null;
+  recommend_mfa: boolean;
+  /** Present once, right after the first second factor is added. */
+  recovery_codes?: string[] | null;
+}
+
+export interface SessionInfo {
+  id: string;
+  current: boolean;
+  created_at: string;
+  last_seen_at: string;
+  ip: string | null;
+  user_agent: string | null;
+}
+
+export interface WebAuthnChallenge {
+  challenge_token: string;
+  options: Record<string, unknown>;
+}
+
+export type WebAuthnProof = { challenge_token: string; credential: Record<string, unknown> };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -539,9 +584,66 @@ export const api = {
     timezone: string;
   }) => apiFetch<User>("/api/setup", { method: "POST", body: JSON.stringify(input) }),
   login: (email: string, password: string) =>
-    apiFetch<User>("/api/auth/login", {
+    apiFetch<User | MfaRequired>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
+    }),
+  loginMfa: (mfa_token: string, method: "totp" | "recovery", code: string) =>
+    apiFetch<User>("/api/auth/mfa", { method: "POST", ...json({ mfa_token, method, code }) }),
+  passkeyLoginOptions: (mfa_token?: string) =>
+    apiFetch<WebAuthnChallenge>("/api/auth/passkey/options", {
+      method: "POST",
+      ...json(mfa_token ? { mfa_token } : {}),
+    }),
+  passkeyLogin: (proof: WebAuthnProof) =>
+    apiFetch<User>("/api/auth/passkey", { method: "POST", ...json(proof) }),
+  security: () => apiFetch<SecurityStatus>("/api/security"),
+  reauth: (input: { password?: string; code?: string }) =>
+    apiFetch<SecurityStatus>("/api/security/reauth", { method: "POST", ...json(input) }),
+  reauthPasskeyOptions: () =>
+    apiFetch<WebAuthnChallenge>("/api/security/reauth/passkey/options", { method: "POST" }),
+  reauthPasskey: (proof: WebAuthnProof) =>
+    apiFetch<SecurityStatus>("/api/security/reauth/passkey", { method: "POST", ...json(proof) }),
+  totpSetup: () =>
+    apiFetch<{ secret: string; uri: string; qr: string }>("/api/security/totp/setup", {
+      method: "POST",
+    }),
+  totpConfirm: (code: string) =>
+    apiFetch<SecurityStatus>("/api/security/totp/confirm", { method: "POST", ...json({ code }) }),
+  totpDisable: () => apiFetch<SecurityStatus>("/api/security/totp", { method: "DELETE" }),
+  passkeyOptions: () =>
+    apiFetch<WebAuthnChallenge>("/api/security/passkeys/options", { method: "POST" }),
+  passkeyAdd: (proof: WebAuthnProof & { name: string }) =>
+    apiFetch<SecurityStatus>("/api/security/passkeys", { method: "POST", ...json(proof) }),
+  passkeyRemove: (id: string) =>
+    apiFetch<SecurityStatus>(`/api/security/passkeys/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  recoveryCodes: () =>
+    apiFetch<{ recovery_codes: string[] }>("/api/security/recovery-codes", { method: "POST" }),
+  securitySettings: (passkey_for_risky_approvals: boolean) =>
+    apiFetch<SecurityStatus>("/api/security/settings", {
+      method: "PUT",
+      ...json({ passkey_for_risky_approvals }),
+    }),
+  changePassword: (current_password: string, new_password: string) =>
+    apiFetch<undefined>("/api/security/password", {
+      method: "POST",
+      ...json({ current_password, new_password }),
+    }),
+  sessions: () => apiFetch<SessionInfo[]>("/api/security/sessions"),
+  revokeOtherSessions: () =>
+    apiFetch<{ revoked: number }>("/api/security/sessions/revoke-others", { method: "POST" }),
+  revokeSession: (id: string) =>
+    apiFetch<undefined>(`/api/security/sessions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  approvalPasskeyOptions: (id: string) =>
+    apiFetch<WebAuthnChallenge>(`/api/approvals/${encodeURIComponent(id)}/passkey-options`, {
+      method: "POST",
+    }),
+  approveWithPasskey: (id: string, proof: WebAuthnProof) =>
+    apiFetch<Approval>(`/api/approvals/${encodeURIComponent(id)}/approve`, {
+      method: "POST",
+      ...json(proof),
     }),
   logout: () => apiFetch<undefined>("/api/auth/logout", { method: "POST" }),
   me: async (): Promise<User | null> => {

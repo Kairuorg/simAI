@@ -10,6 +10,7 @@ import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/tr";
 import { api, ApiError, type Approval, type ChatMessage, type RunError } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { getPasskey, PasskeyCancelled } from "@/lib/webauthn";
 
 const RUN_ERRORS: Record<string, MessageKey> = {
   budget_exceeded: "chat.error.budget_exceeded",
@@ -61,6 +62,9 @@ function Bubble({
   );
 }
 
+const isPasskeyError = (e: unknown) =>
+  e instanceof PasskeyCancelled || (e instanceof ApiError && e.code.startsWith("passkey"));
+
 export function ApprovalCard({
   approval,
   onDecided,
@@ -70,9 +74,27 @@ export function ApprovalCard({
 }) {
   const { t, locale } = useI18n();
   const decide = useMutation({
-    mutationFn: (verdict: "approve" | "reject") => api.decideApproval(approval.id, verdict),
-    onSettled: onDecided,
+    mutationFn: async (verdict: "approve" | "reject") => {
+      try {
+        return await api.decideApproval(approval.id, verdict);
+      } catch (e) {
+        // "Passkey for risky approvals" is on: prove it is the owner, bound to this action.
+        if (!(e instanceof ApiError && e.code === "passkey_required")) throw e;
+        const challenge = await api.approvalPasskeyOptions(approval.id);
+        const credential = await getPasskey(challenge.options);
+        return api.approveWithPasskey(approval.id, {
+          challenge_token: challenge.challenge_token,
+          credential,
+        });
+      }
+    },
+    // Also after an error (e.g. expired: the server resumed the run), except a failed or
+    // cancelled passkey, where the approval is still pending.
+    onSettled: (_data, error) => {
+      if (!isPasskeyError(error)) onDecided();
+    },
   });
+  const passkeyFailed = isPasskeyError(decide.error);
   const expires = new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(
     new Date(approval.expires_at),
   );
@@ -101,6 +123,7 @@ export function ApprovalCard({
       </details>
       <p className="mt-2 text-xs text-muted">{t("chat.approval.expires", { time: expires })}</p>
       {expired ? <ErrorText>{t("chat.approval.expired")}</ErrorText> : null}
+      {passkeyFailed ? <ErrorText>{t("chat.approval.passkey")}</ErrorText> : null}
       <div className="mt-3 flex gap-2">
         <Button onClick={() => decide.mutate("approve")} disabled={decide.isPending}>
           {t("chat.approval.approve")}
