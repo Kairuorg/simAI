@@ -38,7 +38,7 @@ money · the host server.
 | T9 | SSRF / DNS rebinding through web fetch | E, I | `core/netguard.py`: every resolved address must be global (IPv6-embedded IPv4 unwrapped), IP pinning with SNI, redirect re-checks, size/time limits, no env proxies; push endpoints allow-listed | `unit/test_netguard.py`, `integration/test_feeds.py`, `integration/test_push.py` |
 | T10 | Setup hijack, session theft, CSRF, XSS, account takeover | S, E | Setup token; secure cookies; CSRF token + Origin; CSP; per-IP (real client IP behind Caddy) and per-account rate limits; TOTP, passkeys and recovery codes; step-up for security changes; other sessions revoked when a factor changes | `integration/test_auth_api.py`, `unit/test_proxy_headers.py`, `integration/test_mfa.py`, `unit/test_totp.py`, `web/e2e/auth.spec.ts`, `web/e2e/security.spec.ts`, `web/e2e/redteam.spec.ts` |
 | T11 | Secret leakage via logs, errors or the repo | I | Redaction filter, encrypted secrets (vault), gitleaks pre-commit | `unit/test_core.py` (log redaction of token formats and sensitive extras), `integration/test_vault.py`; gitleaks on every commit |
-| T12 | Supply-chain compromise (real 2026 incidents: LiteLLM on PyPI, Trivy Action) | T, E | Few deps, hashed lockfiles, SHA-pinned Actions, Dependabot cooldown, zizmor, osv-scanner; licence checks | `pip-audit`, `npm audit` and the licence checks run locally in Phase 7 (clean). CI has never run (no remote): see residual risks |
+| T12 | Supply-chain compromise (real 2026 incidents: LiteLLM on PyPI, Trivy Action) | T, E | Few deps, hashed lockfiles, SHA-pinned Actions, Dependabot cooldown, zizmor, osv-scanner; licence checks | CI (SHA-pinned actions, zizmor, gitleaks, osv-scanner, pip-audit, npm audit, licence checks) green since the first push on 2026-12-15; Dependabot with cooldown |
 | T13 | Backup or PWA cache leakage | I | Age-encrypted backups (Phase 9); the service worker does not cache API responses | Service worker: review (`web/public/sw.js` registers no `fetch` handler, so it cannot cache or see API traffic); backups: not built yet (Phase 9) |
 | T14 | Privilege escalation by the agent (changing policies or goals) | E | No such tools; the built-in catalogue is pinned; policy changes only via the authenticated UI; IDOR: every route with an id returns 404 for another owner | `redteam/test_privilege.py` (golden catalogue), `redteam/test_idor.py` (all routes from OpenAPI) |
 | T15 | Audit log tampering | R | Append-only trigger, hash chain; retention deletes only old entries up to an append-only checkpoint (never younger than 30 days); daily chain verification notifies the owner | `integration/test_retention.py`, activity E2E (`web/e2e/chat.spec.ts`) |
@@ -52,9 +52,9 @@ money · the host server.
   third-party AI services are not clearly documented. See docs/phase-0-report.md.
 - Prompt-injection defences reduce risk but cannot eliminate it. This is why the
   approval requirements stay in place.
-- **CI never ran** (no remote yet): supply-chain controls that live in CI (zizmor,
-  osv-scanner, Dependabot) are configured but unexercised. Local `pip-audit`, `npm audit`
-  and licence checks are clean as of Phase 7.
+- **CI** first ran when the repository was pushed (2026-12-15). It found two problems
+  that the Mac could not show (a race in a retention test; the master key unreadable for
+  the containers on Linux), both fixed; all four jobs are green. Dependabot is active.
 - **Backups** do not exist yet (Phase 9); T13's backup half is unverified.
 - **The emergency stop** blocks new model calls and runs but does not stop workflow model
   steps already queued or push deliveries in flight.

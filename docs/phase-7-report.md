@@ -1,6 +1,7 @@
 # Phase 7 Report — Hardening & evaluation
 
-Date: 2026-12-15 · Status: complete locally; **CI has not run yet** (no remote exists).
+Date: 2026-12-15 · Status: complete. Pushed to github.com/Kairuorg/simAI the same day;
+the first CI run found two issues (below, "After the push"), fixed; CI is green.
 Awaiting owner approval for the next step (agreed order: core 7 → Companion C2).
 
 Commits: fixes `8fe7333` · red team `94370a3`, XSS E2E `81266ee`, real-model eval
@@ -94,7 +95,7 @@ without Google.
 
 See THREAT_MODEL.md "Known residual risks". In short:
 
-- CI never ran (no remote); backups do not exist yet (Phase 9).
+- Backups do not exist yet (Phase 9).
 - The emergency stop does not stop workflow model steps already queued or pushes in
   flight.
 - Docker Desktop shows one client IP for everyone (dev only); the per-account limit
@@ -123,3 +124,19 @@ On `http://localhost:18081` (simai-manual, rebuilt with this code), account
 3. Sign in once with a recovery code ("Kurtarma kodu kullan").
 4. Optional: turn on "passkey for risky approvals" and approve a note deletion in chat.
 5. Activity → the 30-day cost bars and "CSV indir".
+
+## After the push
+
+The owner approved pushing to the public repository `Kairuorg/simAI` (open source; the
+licence is chosen in Phase 8). Before the first push every commit's e-mail was changed
+to the GitHub noreply address, so all commit ids changed (references in the docs were
+updated). A full-history gitleaks scan was clean apart from one synthetic test marker,
+now in `.gitleaksignore`. The first CI runs found:
+
+1. `test_retention.py` assumed it was the only retention pass, but the app's worker runs
+   one right after start; on the CI machine that one ran first. The tests now check the
+   resulting state.
+2. On Linux the master key file belonged to the runner user, so the non-root containers
+   (uid 10001) could not read it and the API did not start. The scripts now give the
+   0600 file to uid 10001 on Linux; DEPLOYMENT.md documents it. Phase 9 would have hit
+   this on the server.
