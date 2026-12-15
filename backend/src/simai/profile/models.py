@@ -25,5 +25,7 @@ class AssistantProfile(Base):
     # Local "HH:MM" times; notifications in this window wait until it ends.
     quiet_hours_start: Mapped[str | None] = mapped_column(String(5))
     quiet_hours_end: Mapped[str | None] = mapped_column(String(5))
+    # Failures before this moment no longer show the companion's "error" state.
+    companion_errors_seen_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)

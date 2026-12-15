@@ -21,6 +21,8 @@ from simai.core.ids import uuid7
 from simai.jobs import queue as jobs
 from simai.notify.models import Notification, PushSubscription
 from simai.profile import service as profiles
+from simai.stream import service as stream
+from simai.stream.schema_v1 import NotificationCreated, NotificationRead
 
 MAX_TITLE = 200
 MAX_BODY = 4000
@@ -162,7 +164,20 @@ async def create(
             dedupe_key=f"push:{inserted}",
             run_after=after,
         )
-    return Delivery(await db.get_one(Notification, inserted), created=True)
+    created = await db.get_one(Notification, inserted)
+    await stream.publish(
+        db,
+        owner_id,
+        NotificationCreated(
+            notification_id=str(created.id),
+            kind=kind[:64],
+            priority=Priority(priority).value,
+            title=stream.short(title) or kind,
+            link=link,
+            deliver_after=after,
+        ),
+    )
+    return Delivery(created, created=True)
 
 
 async def _has_push(db: AsyncSession, owner_id: uuid.UUID) -> bool:
@@ -203,7 +218,10 @@ async def mark_read(db: AsyncSession, owner_id: uuid.UUID, notification_id: uuid
         .values(read_at=func.coalesce(Notification.read_at, utcnow()))
         .returning(Notification.id)
     )
-    return result.scalar_one_or_none() is not None
+    found = result.scalar_one_or_none() is not None
+    if found:
+        await stream.publish(db, owner_id, NotificationRead(notification_id=str(notification_id)))
+    return found
 
 
 async def mark_all_read(db: AsyncSession, owner_id: uuid.UUID) -> int:
@@ -214,7 +232,10 @@ async def mark_all_read(db: AsyncSession, owner_id: uuid.UUID) -> int:
         .values(read_at=now)
         .returning(Notification.id)
     )
-    return len(result.all())
+    count = len(result.all())
+    if count:
+        await stream.publish(db, owner_id, NotificationRead(all=True))
+    return count
 
 
 async def delete_one(db: AsyncSession, owner_id: uuid.UUID, notification_id: uuid.UUID) -> bool:
@@ -223,7 +244,12 @@ async def delete_one(db: AsyncSession, owner_id: uuid.UUID, notification_id: uui
         .where(Notification.owner_id == owner_id, Notification.id == notification_id)
         .returning(Notification.id)
     )
-    return result.scalar_one_or_none() is not None
+    found = result.scalar_one_or_none() is not None
+    if found:
+        await stream.publish(
+            db, owner_id, NotificationRead(notification_id=str(notification_id), deleted=True)
+        )
+    return found
 
 
 async def purge(db: AsyncSession) -> int:
@@ -254,3 +280,13 @@ def notification_out(n: Notification) -> dict[str, Any]:
         "created_at": n.created_at.isoformat(),
         "delivered_at": n.deliver_after.isoformat(),
     }
+
+
+async def last_alert_at(db: AsyncSession, owner_id: uuid.UUID, now: datetime) -> datetime | None:
+    """When the newest delivered normal/high notification became visible (companion)."""
+    found = await db.execute(
+        select(func.max(Notification.deliver_after)).where(
+            *_delivered(owner_id, now), Notification.priority != Priority.LOW
+        )
+    )
+    return found.scalar_one()

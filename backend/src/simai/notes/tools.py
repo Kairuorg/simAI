@@ -86,6 +86,7 @@ async def _delete(ctx: ToolContext, params: DeleteNoteParams) -> dict[str, Any]:
 NOTE_TOOLS = (
     Tool(
         name="notes_create",
+        activity="writing",
         description="Save a new personal note for the user inside SimAI.",
         params=CreateNoteParams,
         handler=_create,
@@ -94,6 +95,7 @@ NOTE_TOOLS = (
     ),
     Tool(
         name="notes_list",
+        activity="reading",
         description="List or search the user's saved notes (newest first).",
         params=ListNotesParams,
         handler=_list,

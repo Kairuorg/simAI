@@ -26,6 +26,7 @@ import simai.notify.models
 import simai.policy.models
 import simai.proactive.models
 import simai.profile.models
+import simai.stream.models
 import simai.tools.models
 import simai.vault.models
 import simai.workflows.models  # noqa: F401

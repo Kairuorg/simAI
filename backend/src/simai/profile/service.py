@@ -3,6 +3,7 @@
 import re
 import unicodedata
 import uuid
+from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import select
@@ -106,3 +107,13 @@ async def autonomy(db: AsyncSession, owner_id: uuid.UUID) -> Autonomy:
         return Autonomy(profile.autonomy_level)
     except ValueError:
         return Autonomy.PASSIVE  # unknown value: fail closed
+
+
+async def mark_errors_seen(db: AsyncSession, owner_id: uuid.UUID, now: datetime) -> None:
+    """The owner looked at the failures; the companion stops showing "error"."""
+    profile = await get(db, owner_id)
+    if profile is None:
+        profile = AssistantProfile(owner_id=owner_id, assistant_name=DEFAULT_NAME)
+        db.add(profile)
+    profile.companion_errors_seen_at = now
+    await db.flush()

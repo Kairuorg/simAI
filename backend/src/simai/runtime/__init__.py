@@ -43,6 +43,7 @@ from simai.notify.push import PushConfig, WebPush
 from simai.policy.engine import PolicyEngine
 from simai.proactive.engine import RUN_KIND as PROACTIVE_RUN
 from simai.proactive.engine import Proactive
+from simai.stream.service import ClientEventBus
 from simai.tools.builtin.clock import TIME_NOW
 from simai.tools.executor import ToolExecutor
 from simai.tools.registry import ToolRegistry
@@ -117,6 +118,7 @@ class Runtime:
     registry: ToolRegistry
     executor: ToolExecutor
     bus: RunEventBus
+    client_bus: ClientEventBus
     harness: Harness
     memory: Memory
     context: ContextEngine
@@ -234,6 +236,7 @@ def build_runtime(
         registry,
         executor,
         bus,
+        ClientEventBus(sessionmaker),
         harness,
         memory,
         context,

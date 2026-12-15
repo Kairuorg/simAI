@@ -146,6 +146,7 @@ def mail_tools(provider: MailProvider) -> tuple[Tool, ...]:
     return (
         Tool(
             name="mail_search",
+            activity="reading",
             description=(
                 "Search the user's Gmail (read-only) and return sender, recipients, subject, "
                 "date and a short snippet of each message. Cannot send or change mail."

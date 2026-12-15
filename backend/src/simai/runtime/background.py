@@ -24,6 +24,7 @@ from simai.jobs.worker import Handler, Worker
 from simai.notify import service as notify
 from simai.proactive import engine as proactive_engine
 from simai.runtime import Runtime, build_runtime
+from simai.stream import service as stream
 from simai.vault.keyring import Keyring
 from simai.workflows import engine as workflow_engine
 from simai.workflows import followup
@@ -133,6 +134,7 @@ class Background:
     async def _purge(self) -> None:
         async with self._sessionmaker() as db:
             await self.runtime.bus.purge(db)
+            await stream.purge(db)
             await jobs.purge(db, JOB_RETENTION)
             await notify.purge(db)
             await self.runtime.proactive.purge(db)

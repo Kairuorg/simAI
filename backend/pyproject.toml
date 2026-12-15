@@ -98,7 +98,7 @@ name = "Layered architecture (ARCHITECTURE.md section 3); '|' siblings are indep
 type = "layers"
 layers = [
     "simai.api",
-    "simai.runtime",
+    "simai.runtime | simai.companion",
     "simai.chat | simai.proactive | simai.workflows",
     "simai.harness",
     "simai.context",
@@ -106,9 +106,15 @@ layers = [
     "simai.tools",
     "simai.policy | simai.llm",
     "simai.audit",
-    "simai.auth | simai.vault | simai.profile | simai.jobs",
+    "simai.auth | simai.vault | simai.profile | simai.jobs | simai.stream",
     "simai.core",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Personality and character settings never reach authorization: policy never imports profile"
+type = "forbidden"
+source_modules = ["simai.policy", "simai.tools.executor"]
+forbidden_modules = ["simai.profile"]
 
 [[tool.importlinter.contracts]]
 name = "Only the ToolExecutor path may reach tool handlers: harness and chat never import notes"

@@ -202,6 +202,18 @@ async def resolve_session(
     return AuthenticatedSession(user=user, session=session)
 
 
+async def session_active(db: AsyncSession, session_id: str, policy: SessionPolicy) -> bool:
+    """Whether a session is still valid, without extending it (long-lived streams)."""
+    session = await db.get(UserSession, session_id, populate_existing=True)
+    now = utcnow()
+    return (
+        session is not None
+        and session.revoked_at is None
+        and session.expires_at > now
+        and session.last_seen_at + policy.idle_ttl > now
+    )
+
+
 def csrf_valid(session: UserSession, csrf_token: str | None) -> bool:
     if not csrf_token:
         return False

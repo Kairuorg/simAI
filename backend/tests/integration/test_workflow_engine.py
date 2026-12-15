@@ -15,6 +15,7 @@ from simai.core.config import Settings
 from simai.jobs import queue as jobs
 from simai.jobs.models import Job
 from simai.notify.models import Notification
+from simai.stream.models import ClientEvent
 from simai.workflows.engine import (
     END,
     Act,
@@ -146,6 +147,18 @@ async def _decide(env: Env, record: WorkflowRun, approve: bool, selected: list[s
     )
 
 
+async def _stream(db: AsyncSession, record_id: uuid.UUID) -> list[tuple[str, Any]]:
+    """Companion stream events about this workflow (task and review)."""
+    db.expire_all()
+    rows = await db.execute(select(ClientEvent).order_by(ClientEvent.id))
+    ref = str(record_id)
+    return [
+        (e.type, e.data.get("resolution") or e.data.get("status"))
+        for e in rows.scalars()
+        if ref in (e.data.get("task_id"), e.data.get("workflow_run_id"))
+    ]
+
+
 async def _audit(env: Env) -> list[str]:
     entries = (await env.client.get("/api/activity/audit", params={"limit": 500})).json()
     return [e["action"] for e in reversed(entries)]
@@ -208,6 +221,13 @@ async def test_approval_with_selection_then_model_then_action(
         positions = [actions.index(a) for a in chain]
         assert positions == sorted(positions), actions
         assert CLOSED == []
+        assert await _stream(db, record.id) == [
+            ("task.created", None),
+            ("task.started", None),
+            ("approval.requested", None),
+            ("approval.resolved", "approved"),
+            ("task.completed", "completed"),
+        ]
 
 
 async def test_reject_cancels_without_a_model_call(settings: Settings, db: AsyncSession) -> None:
@@ -221,6 +241,10 @@ async def test_reject_cancels_without_a_model_call(settings: Settings, db: Async
         assert record.status == "cancelled" and record.finished_at is not None
         assert provider.requests == []
         assert CLOSED == ["cancelled"]
+        assert (await _stream(db, record.id))[-2:] == [
+            ("approval.resolved", "rejected"),
+            ("task.failed", "cancelled"),
+        ]
 
 
 async def test_invalid_selections_are_refused(settings: Settings, db: AsyncSession) -> None:
@@ -254,6 +278,10 @@ async def test_unanswered_approval_expires(settings: Settings, db: AsyncSession)
         assert resp.status_code == 409 and resp.json()["error"] == "expired"
         assert (await _record(db)).status == "expired"
         assert CLOSED == ["expired"]
+        assert (await _stream(db, record.id))[-2:] == [
+            ("approval.resolved", "expired"),
+            ("task.failed", "expired"),
+        ]
 
         # The maintenance pass closes the ones nobody looked at.
         second = await _start(env, db, key="2")

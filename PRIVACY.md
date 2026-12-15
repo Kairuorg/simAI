@@ -31,6 +31,7 @@ is subject to its terms. SimAI will:
 | Conversations | until deleted by the user |
 | Memory | until deleted, or until `expires_at` (then hard-deleted by the maintenance job) |
 | Live run events (streamed text for SSE) | 10 minutes after the run ends (1 day at most) |
+| Companion stream events (`client_events`: ids, kinds, statuses, short titles and links; no message text, mail, memory or tool output) | 7 days, at most 10,000 per owner |
 | Notifications | read: 30 days; unread: 90 days; or until deleted |
 | Background jobs (ids only) | 7 days after they finish |
 | Events and rule firings (trigger data, e.g. goal titles) | 30 days after processing |

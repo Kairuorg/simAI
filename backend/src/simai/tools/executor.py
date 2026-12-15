@@ -55,6 +55,8 @@ class ExecContext:
     seq: int
     tainted: bool
     timezone: str
+    # Where the owner sees the run (web route); used for approval prompts.
+    link: str = "/"
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,6 +332,7 @@ class ToolExecutor:
             display={"params": redact_value("params", call.params), "preview": preview},
             reason=reason,
             ttl=self._approval_ttl,
+            link=ctx.link,
         )
         call.status = Status.AWAITING_APPROVAL
         call.approval_id = approval.id

@@ -11,8 +11,10 @@ ADR-0014) and Phase 5 (`integrations`: OAuth framework + Google Calendar read-on
 implemented.
 
 Import layers enforced by import-linter (higher may import lower, never the reverse):
-`api → runtime → chat | proactive | workflows → harness → context → memory | notes | goals | notify |
-integrations | feeds | mcp → tools → policy | llm → audit → auth | vault | profile | jobs → core`.
+`api → runtime | companion → chat | proactive | workflows → harness → context → memory | notes | goals |
+notify | integrations | feeds | mcp → tools → policy | llm → audit → auth | vault | profile | jobs |
+stream → core`. `policy` may never import `profile` (personality settings never reach
+authorization).
 Memory and retrieval decisions: ADR-0013. Jobs, worker and proactive engine: ADR-0014.
 Integrations and the daily briefing: ADR-0015. Phase 6 (Gmail, workflow engine, Web Push,
 RSS with the outbound SSRF guard `core/netguard.py`, remote MCP): ADR-0016.
@@ -67,6 +69,8 @@ out into its own service.
 | `integrations` | Integration Manager, MCP Gateway | OAuth and credentials, Google, RSS, web fetch, MCP |
 | `feeds` | Integration Manager (RSS) | RSS/Atom feeds, polling, `simai.feed.item` events (Phase 6.4) |
 | `mcp` | MCP Gateway | remote MCP servers (Streamable HTTP), per-tool approval, rug-pull detection, dynamic tools (Phase 6.5) |
+| `stream` | Event Bus (clients) | account-wide `client_events`, publish in the caller's transaction, replay window (Companion C1) |
+| `companion` | Companion presence | `Presence` from database facts, snapshot, errors-seen marker (Companion C1) |
 | `notify` | Notification Engine | in-app, web push, email, dedupe, quiet hours |
 | `audit` | Audit and Observability | append-only audit log, OTel traces, structured logs |
 | `evals` | Evaluation Engine | evaluation adapter interface, scenario runners |

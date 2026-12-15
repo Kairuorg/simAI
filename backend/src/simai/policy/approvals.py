@@ -14,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from simai.core.clock import utcnow
 from simai.core.hashing import canonical_json, sha256_hex
 from simai.policy.models import Approval
+from simai.stream import service as stream
+from simai.stream.schema_v1 import ApprovalRequested, ApprovalResolved, Resolution
 
 
 class ApprovalStatus(StrEnum):
@@ -60,6 +62,7 @@ async def create(
     display: dict[str, Any],
     reason: str,
     ttl: timedelta,
+    link: str = "/",
 ) -> Approval:
     now = utcnow()
     approval = Approval(
@@ -77,7 +80,29 @@ async def create(
     )
     db.add(approval)
     await db.flush()
+    await stream.publish(
+        db,
+        owner_id,
+        ApprovalRequested(
+            approval_id=str(approval.id),
+            task_id=str(run_id),
+            tool_name=tool_name,
+            category=category,
+            link=link,
+            expires_at=approval.expires_at,
+        ),
+    )
     return approval
+
+
+async def _resolved(db: AsyncSession, approval: Approval, resolution: Resolution) -> None:
+    await stream.publish(
+        db,
+        approval.owner_id,
+        ApprovalResolved(
+            approval_id=str(approval.id), task_id=str(approval.run_id), resolution=resolution
+        ),
+    )
 
 
 async def get(db: AsyncSession, approval_id: uuid.UUID, owner_id: uuid.UUID) -> Approval:
@@ -117,10 +142,12 @@ async def decide(
         approval.status = ApprovalStatus.EXPIRED
         approval.decided_at = now
         await db.flush()
+        await _resolved(db, approval, "expired")
         raise ApprovalExpiredError("Approval has expired")
     approval.status = ApprovalStatus.APPROVED if approve else ApprovalStatus.REJECTED
     approval.decided_at = now
     await db.flush()
+    await _resolved(db, approval, "approved" if approve else "rejected")
     return approval
 
 
@@ -157,16 +184,36 @@ async def expire_due(db: AsyncSession, now: datetime | None = None) -> list[Appr
         .values(status=ApprovalStatus.EXPIRED, decided_at=now)
         .returning(Approval)
     )
-    return list(rows.scalars())
+    expired = list(rows.scalars())
+    for approval in expired:
+        await _resolved(db, approval, "expired")
+    return expired
 
 
 async def expire_for_run(db: AsyncSession, run_id: uuid.UUID) -> None:
     now = utcnow()
-    await db.execute(
+    rows = await db.execute(
         update(Approval)
         .where(Approval.run_id == run_id, Approval.status == ApprovalStatus.PENDING)
         .values(status=ApprovalStatus.EXPIRED, decided_at=now)
+        .returning(Approval)
     )
+    for approval in rows.scalars().all():
+        await _resolved(db, approval, "expired")
+
+
+async def pending(db: AsyncSession, owner_id: uuid.UUID, now: datetime) -> list[Approval]:
+    """Approvals the owner can still decide (pending and not yet expired)."""
+    rows = await db.execute(
+        select(Approval)
+        .where(
+            Approval.owner_id == owner_id,
+            Approval.status == ApprovalStatus.PENDING,
+            Approval.expires_at > now,
+        )
+        .order_by(Approval.created_at)
+    )
+    return list(rows.scalars())
 
 
 async def redact_for_runs(db: AsyncSession, owner_id: uuid.UUID, run_ids: list[uuid.UUID]) -> None:

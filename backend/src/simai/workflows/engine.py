@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -43,6 +43,15 @@ from simai.jobs.models import Job
 from simai.llm.types import ChatMessage, Reasoning
 from simai.notify import service as notify
 from simai.profile import service as profiles
+from simai.stream import service as stream
+from simai.stream.schema_v1 import (
+    ApprovalRequested,
+    ApprovalResolved,
+    TaskCompleted,
+    TaskCreated,
+    TaskFailed,
+    TaskStarted,
+)
 from simai.workflows.models import WorkflowRun
 
 logger = logging.getLogger(__name__)
@@ -303,6 +312,15 @@ class WorkflowEngine:
                 target=f"workflow:{record.id}",
                 details={"workflow": definition.name, "version": definition.version},
             )
+            task_id = str(record.id)
+            await stream.publish(
+                db,
+                owner_id,
+                TaskCreated(
+                    task_id=task_id, kind="workflow", origin="system", title=record.workflow
+                ),
+            )
+            await stream.publish(db, owner_id, TaskStarted(task_id=task_id, kind="workflow"))
             await self._drive(db, record, definition)
             await db.commit()
 
@@ -409,6 +427,13 @@ class WorkflowEngine:
         outcome["selected"] = chosen if approve else []
         _step_outcome(record, step.name, outcome)
         record.expires_at = None
+        await stream.publish(
+            db,
+            owner_id,
+            ApprovalResolved(
+                workflow_run_id=str(record.id), resolution="approved" if approve else "rejected"
+            ),
+        )
         await audit.record(
             db,
             action="workflow.approval_decided",
@@ -483,6 +508,37 @@ class WorkflowEngine:
                 .limit(1)
             )
         ).scalar_one_or_none()
+
+    @staticmethod
+    async def failed_since(db: AsyncSession, owner_id: uuid.UUID, since: datetime) -> int:
+        found = await db.execute(
+            select(func.count()).where(
+                WorkflowRun.owner_id == owner_id,
+                WorkflowRun.status == Status.FAILED,
+                WorkflowRun.finished_at > since,
+            )
+        )
+        return int(found.scalar_one())
+
+    @staticmethod
+    async def last_completed_at(db: AsyncSession, owner_id: uuid.UUID) -> datetime | None:
+        found = await db.execute(
+            select(func.max(WorkflowRun.finished_at)).where(
+                WorkflowRun.owner_id == owner_id, WorkflowRun.status == Status.COMPLETED
+            )
+        )
+        return found.scalar_one()
+
+    @staticmethod
+    async def running(db: AsyncSession, owner_id: uuid.UUID) -> list[WorkflowRun]:
+        """Workflows executing a step in the engine itself (not waiting for a model run)."""
+        rows = await db.execute(
+            select(WorkflowRun)
+            .where(WorkflowRun.owner_id == owner_id, WorkflowRun.status == Status.RUNNING)
+            .order_by(WorkflowRun.created_at.desc())
+            .limit(20)
+        )
+        return list(rows.scalars())
 
     @staticmethod
     async def waiting(db: AsyncSession, owner_id: uuid.UUID) -> list[WorkflowRun]:
@@ -608,6 +664,16 @@ class WorkflowEngine:
             link=request.link,
             dedupe_key=f"workflow:{record.id}:approval:{record.step}",
         )
+        await stream.publish(
+            db,
+            record.owner_id,
+            ApprovalRequested(
+                workflow_run_id=str(record.id),
+                title=stream.short(request.title),
+                link=request.link or f"/workflows/{record.id}",
+                expires_at=record.expires_at,
+            ),
+        )
         await audit.record(
             db,
             action="workflow.approval_requested",
@@ -677,9 +743,36 @@ class WorkflowEngine:
         status: str,
         outcome: str,
     ) -> None:
+        if status == Status.EXPIRED and record.status == Status.AWAITING_APPROVAL:
+            await stream.publish(
+                db,
+                record.owner_id,
+                ApprovalResolved(workflow_run_id=str(record.id), resolution="expired"),
+            )
         record.status = status
         record.finished_at = self._clock()
         record.expires_at = None
+        link = f"/workflows/{record.id}"
+        if status == Status.COMPLETED:
+            end: TaskCompleted | TaskFailed = TaskCompleted(
+                task_id=str(record.id), kind="workflow", title=record.workflow, link=link
+            )
+        else:
+            end = TaskFailed(
+                task_id=str(record.id),
+                kind="workflow",
+                status=(
+                    "cancelled"
+                    if status == Status.CANCELLED
+                    else "expired"
+                    if status == Status.EXPIRED
+                    else "failed"
+                ),
+                error_code=outcome[:48],
+                title=record.workflow,
+                link=link,
+            )
+        await stream.publish(db, record.owner_id, end)
         if status != Status.COMPLETED and definition.on_closed is not None:
             await definition.on_closed(db, self._env(record), record)
         action = "workflow.approval_expired" if status == Status.EXPIRED else "workflow.completed"

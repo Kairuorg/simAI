@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,6 +57,8 @@ class Tool:
     remote: bool = False
     timeout_seconds: float = 30.0
     version: str = "1"
+    # What the companion character shows while the tool runs; None shows "working".
+    activity: Literal["reading", "writing", "researching"] | None = None
     # Optional read-only description of the target, shown on approval cards.
     preview: Preview | None = None
 

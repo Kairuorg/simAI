@@ -19,6 +19,7 @@ from simai.api.routes import activity, assistant, health, memory
 from simai.api.routes import approvals as approval_routes
 from simai.api.routes import auth as auth_routes
 from simai.api.routes import chat as chat_routes
+from simai.api.routes import companion as companion_routes
 from simai.api.routes import feeds as feed_routes
 from simai.api.routes import integrations as integration_routes
 from simai.api.routes import mcp as mcp_routes
@@ -35,6 +36,7 @@ from simai.llm.embeddings import EmbeddingBackend
 from simai.llm.types import ChatProvider
 from simai.runtime import BUILTIN_TOOLS, Runtime, build_runtime
 from simai.runtime.background import Background
+from simai.stream.service import CHANNEL as CLIENT_EVENTS_CHANNEL
 from simai.tools.spec import Tool
 from simai.vault.keyring import Keyring
 
@@ -105,8 +107,9 @@ def create_app(
         if settings.emergency_stop:
             logger.warning("EMERGENCY STOP is active: all tool calls are denied")
         # API processes listen for run events (SSE); workers execute runs.
-        runtime.bus.listener = Listener(engine, RUN_EVENTS_CHANNEL)
-        await runtime.bus.listener.start()
+        listener = Listener(engine, RUN_EVENTS_CHANNEL, CLIENT_EVENTS_CHANNEL)
+        runtime.bus.listener = runtime.client_bus.listener = listener
+        await listener.start()
         await _announce_setup_code(app, settings)
         stop = asyncio.Event()
         background = (
@@ -118,7 +121,7 @@ def create_app(
             stop.set()
             if background is not None:
                 await background
-            await runtime.bus.listener.close()
+            await listener.close()
             await runtime.aclose()
             await engine.dispose()
 
@@ -173,6 +176,7 @@ def create_app(
         push_routes,
         feed_routes,
         mcp_routes,
+        companion_routes,
     ):
         app.include_router(module.router)
 

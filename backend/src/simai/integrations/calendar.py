@@ -79,6 +79,7 @@ def calendar_tools(provider: CalendarProvider) -> tuple[Tool, ...]:
     return (
         Tool(
             name="calendar_list_events",
+            activity="reading",
             description="List the user's calendar events in a time range (read-only).",
             params=ListEventsParams,
             handler=_list,

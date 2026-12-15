@@ -31,6 +31,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 PUBLIC_URL = "http://localhost:8080"
 ORIGIN = PUBLIC_URL
 TABLES = (
+    "client_events",
     "mcp_tools",
     "mcp_servers",
     "feed_items",

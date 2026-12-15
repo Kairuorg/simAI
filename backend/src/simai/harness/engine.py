@@ -54,6 +54,17 @@ from simai.llm.types import (
     ToolUseBlock,
 )
 from simai.policy import approvals
+from simai.stream import service as stream
+from simai.stream.schema_v1 import (
+    Activity,
+    TaskCompleted,
+    TaskCreated,
+    TaskFailed,
+    TaskProgress,
+    TaskStarted,
+    task_kind,
+    task_link,
+)
 from simai.tools.executor import ExecContext, ToolExecutor, ToolOutcome
 
 logger = logging.getLogger(__name__)
@@ -138,6 +149,8 @@ class Harness:
         self.hooks: dict[str, CompletionHook] = dict(hooks or {})
         self.pause_hooks: dict[str, PauseHook] = dict(pause_hooks or {})
         self._clock = clock
+        # Last reported activity per run in this process (task.progress is sent on change).
+        self._activity: dict[uuid.UUID, Activity] = {}
 
     # ----- lifecycle -------------------------------------------------------------
 
@@ -188,6 +201,15 @@ class Harness:
         )
         db.add(run)
         await db.flush()
+        await stream.publish(
+            db,
+            owner_id,
+            TaskCreated(
+                task_id=str(run.id),
+                kind=task_kind(kind),
+                origin="user" if actor == "user" else "system",
+            ),
+        )
         await audit.record(
             db,
             action="run.created",
@@ -374,6 +396,12 @@ class Harness:
             trace_id=run.trace_id,
             details={},
         )
+        await stream.publish(
+            db,
+            run.owner_id,
+            TaskStarted(task_id=str(run.id), kind=task_kind(run.kind), resumed=resumed),
+        )
+        self._activity.pop(run.id, None)
         await db.commit()
         await self.bus.publish(run.id, "run.status", {"status": RunStatus.EXECUTING})
         segment_started = time.monotonic()
@@ -386,6 +414,8 @@ class Harness:
             cap = await self._preflight(db, run, cp, budgets, usage, segment_started)
             if cap is None:
                 return
+            if await self._progress(db, run, "thinking"):
+                await db.commit()
 
             async def publish_text(text: str) -> None:
                 await self.bus.publish(run.id, "text.delta", {"text": text})
@@ -511,6 +541,8 @@ class Harness:
         cp.pending = PendingTools(order=[u.id for u in uses])
         for use in uses:
             cp.seq += 1
+            # Committed by the executor before the tool runs (its durable marker).
+            await self._progress(db, run, self._tool_activity(use.name))
             outcome = await self.executor.handle(db, self._exec_ctx(run, cp), use)
             usage.tool_calls += 1
             await self._apply(run, cp, use.id, outcome)
@@ -591,6 +623,7 @@ class Harness:
 
     async def _pause(self, db: AsyncSession, run: Run) -> None:
         run.status = RunStatus.AWAITING_APPROVAL
+        self._activity.pop(run.id, None)
         hook = self.pause_hooks.get(run.kind)
         if hook is not None:
             pending = await approvals.list_for_owner(
@@ -624,6 +657,38 @@ class Harness:
         await self.bus.publish(run.id, "run.status", {"status": RunStatus.AWAITING_APPROVAL})
         await self.bus.close(run.id)
 
+    def _tool_activity(self, name: str) -> Activity:
+        tool = self.executor.registry.get(name)
+        return tool.activity if tool is not None and tool.activity is not None else "working"
+
+    async def _progress(self, db: AsyncSession, run: Run, activity: Activity) -> bool:
+        """Record what the run is doing now (for the companion), if it changed."""
+        if self._activity.get(run.id) == activity:
+            return False
+        self._activity[run.id] = activity
+        await stream.publish(
+            db,
+            run.owner_id,
+            TaskProgress(task_id=str(run.id), kind=task_kind(run.kind), activity=activity),
+        )
+        return True
+
+    async def _publish_end(self, db: AsyncSession, run: Run, status: RunStatus) -> None:
+        self._activity.pop(run.id, None)
+        kind, link = task_kind(run.kind), task_link(run.trigger_ref)
+        if status == RunStatus.COMPLETED:
+            event = TaskCompleted(task_id=str(run.id), kind=kind, link=link)
+        else:
+            error = run.error or {}
+            event = TaskFailed(
+                task_id=str(run.id),
+                kind=kind,
+                status="cancelled" if status == RunStatus.CANCELLED else "failed",
+                error_code=str(error["kind"])[:48] if error.get("kind") else None,
+                link=link,
+            )
+        await stream.publish(db, run.owner_id, event)
+
     async def _remaining_cost(
         self, db: AsyncSession, run: Run, budgets: RunBudgets, usage: RunUsage
     ) -> Decimal:
@@ -641,6 +706,7 @@ class Harness:
             seq=cp.seq,
             tainted=run.tainted,
             timezone=cp.timezone,
+            link=task_link(run.trigger_ref),
         )
 
     @staticmethod
@@ -705,6 +771,7 @@ class Harness:
         message: dict[str, Any] = {}
         if hook is not None:
             message = await hook(db, run, self._run_text(cp), outcome)
+        await self._publish_end(db, run, status)
         await audit.record(
             db,
             action=f"run.{status}",

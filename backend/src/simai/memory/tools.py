@@ -91,6 +91,7 @@ def memory_tools(memory: Memory) -> tuple[Tool, ...]:
     return (
         Tool(
             name="memory_search",
+            activity="reading",
             description="Search the memories the user has approved (preferences, facts, "
             "ways of working). Relevant memories are already included at the start of the "
             "user's message; use this for anything else.",
@@ -102,6 +103,7 @@ def memory_tools(memory: Memory) -> tuple[Tool, ...]:
         ),
         Tool(
             name="memory_propose",
+            activity="writing",
             description="Propose one fact worth remembering long term, when the user shares "
             "a lasting preference, fact or way of working, or asks you to remember something. "
             "The user approves or rejects it; nothing is stored until then. Do not propose "
