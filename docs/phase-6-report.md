@@ -3,8 +3,8 @@
 Date: 2026-12-15 · Status: complete locally; **CI has not run yet** (no remote exists).
 Awaiting owner approval for the next step (agreed order: core 6 → Companion C1 → core 7).
 
-Commits: 6.1 `8df18ca` · 6.2 `2ac8c1e`, fix `8fbce2e`, one-page follow-up UI `b56d9f4` ·
-6.3 `2b796f2` (+ docs `0a57bc5`) · 6.4 `430eda3` · 6.5 `5d95cdc` · this report and the
+Commits: 6.1 `f6b6153` · 6.2 `a9fe00a`, fix `31f3c9f`, one-page follow-up UI `31d868c` ·
+6.3 `eb1fa09` (+ docs `2a74ac1`) · 6.4 `3ff951f` · 6.5 `3387650` · this report and the
 closing changes in the commit that adds it.
 
 ## Acceptance criteria
@@ -40,13 +40,13 @@ action names were read; mail content was seen only by the owner.
     No mail text was read before that.
   - **Bug found:** after approval the quote body came back empty. Gmail nests the
     plain part of a mail with an inline image and attachments one level deeper than the
-    `fields=` mask allowed. Fixed in `8fbce2e`; the fake now serves that structure, so the
+    `fields=` mask allowed. Fixed in `31f3c9f`; the fake now serves that structure, so the
     test fails on the old mask. On the second try the body was read (657 characters
     after cutting at the quote header) and a draft was delivered (`followup.drafts`
     notification).
   - Cost: 1 model call, 447 output tokens, **≈ $0.006**.
   - The owner found the first UI unusable. It was replaced by the one-page Follow-ups
-    UI (`b56d9f4`). **The owner's retry with the new UI has not been reported yet.**
+    UI (`31d868c`). **The owner's retry with the new UI has not been reported yet.**
 - **Web Push (real Chrome, FCM):** subscription and test push worked once Chrome was
   allowed in macOS notification settings. The server side needed no change; the steps
   are in `docs/integrations/web-push.md`.

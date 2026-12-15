@@ -4,7 +4,7 @@ Date: 2026-12-15 · Status: complete locally; **CI has not run yet** (no remote 
 Decisions: [ADR-0019](../adr/0019-companion-web-character-c1.md).
 Next: core Phase 7, **after the owner approves it**.
 
-Commits: C1.1 `bdcba30` (account stream, Presence) · C1.2 `04036a8` (personality and
+Commits: C1.1 `2685d0b` (account stream, Presence) · C1.2 `efec23f` (personality and
 character settings) · C1.3 + C1.4 (shared packages, character, bubbles, settings UI, E2E,
 docs): the commit that adds this report.
 

@@ -1,6 +1,6 @@
-# Public test vector from RFC 8291 Appendix A (the "auth" value; not a secret), from 2b796f2.
+# Public test vector from RFC 8291 Appendix A (the "auth" value; not a secret), from eb1fa09.
 # The line now carries an inline gitleaks:allow; this entry covers the history.
-2b796f227712f1f13498032a4d69b27f02446266:backend/tests/unit/test_webpush.py:generic-api-key:14
+eb1fa09f5b0afbb951289066ec0fa13d12ccc407:backend/tests/unit/test_webpush.py:generic-api-key:14
 # Synthetic marker strings in the stream privacy test (they prove content never reaches
-# client_events); not secrets. From bdcba30.
-bdcba30b5649de9198a6953370c2dcecb9bb9da0:backend/tests/integration/test_stream.py:generic-api-key:33
+# client_events); not secrets. From 2685d0b.
+2685d0b89372b71b6459dc1bc45a65e699f6cc8b:backend/tests/integration/test_stream.py:generic-api-key:33

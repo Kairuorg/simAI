@@ -3,9 +3,9 @@
 Date: 2026-12-15 · Status: complete locally; **CI has not run yet** (no remote exists).
 Awaiting owner approval for the next step (agreed order: core 7 → Companion C2).
 
-Commits: fixes `d476056` · red team `b5fdb65`, XSS E2E `9eaf1e4`, real-model eval
-`76e89c2` · MFA backend `c61db40`, MFA web + ADR-0020 `26092cb` · retention `370cfac` ·
-load test, cost report, pool fix, threat model `986cbd4` · this report in the commit
+Commits: fixes `8fe7333` · red team `94370a3`, XSS E2E `81266ee`, real-model eval
+`c8538ef` · MFA backend `c00b539`, MFA web + ADR-0020 `471e757` · retention `a12fe11` ·
+load test, cost report, pool fix, threat model `88dd265` · this report in the commit
 that adds it.
 
 ## Acceptance (ROADMAP: red team, privilege escalation and exfiltration tests,
@@ -22,24 +22,24 @@ TOTP/passkeys, load and resource measurement, cost report)
 
 ## Security findings fixed in this phase
 
-1. **Taint lost on replayed tool calls** (`d476056`): a tool result replayed after a crash
+1. **Taint lost on replayed tool calls** (`8fe7333`): a tool result replayed after a crash
    came back unwrapped and did not taint the run. Stored results now record whether they
    are untrusted; replays are wrapped again. Red-team test fails without the fix.
-2. **Login rate limit saw one IP behind Caddy** (`d476056`): uvicorn trusted proxy
+2. **Login rate limit saw one IP behind Caddy** (`8fe7333`): uvicorn trusted proxy
    headers only from 127.0.0.1, so all clients shared one bucket (anyone could lock the
    owner out). `SIMAI_TRUSTED_PROXIES`; per-account limits added on top.
-3. **Remote tools with confidential data** (`b5fdb65`): a remote (MCP) tool could run
+3. **Remote tools with confidential data** (`94370a3`): a remote (MCP) tool could run
    without approval after the run read confidential data, as long as nothing untrusted
    had been read. New policy rule: remote + `data_class ≥ confidential` needs approval.
-4. **Notification links** (`b5fdb65`): any string was stored; now only same-app paths
+4. **Notification links** (`94370a3`): any string was stored; now only same-app paths
    (no `//host`, backslash or control characters).
-5. **Retention promised but not enforced** (`370cfac`): PRIVACY.md said 180 days for the
+5. **Retention promised but not enforced** (`a12fe11`): PRIVACY.md said 180 days for the
    audit log and 30 days for tool payloads; nothing deleted them, and sessions, setup
    codes and the usage ledger grew without limit. Now a daily pass; audit entries are
    deleted only through a narrow trigger path (checkpoint, transaction flag, never
    younger than 30 days) and the chain is checked daily (a break notifies the owner).
    A test ties every table to a PRIVACY.md row.
-6. **Worker pool deadlock** (`986cbd4`, found by the load test): see below.
+6. **Worker pool deadlock** (`88dd265`, found by the load test): see below.
 
 ## Load and cost in brief
 
