@@ -707,6 +707,7 @@ class Harness:
             tainted=run.tainted,
             timezone=cp.timezone,
             link=task_link(run.trigger_ref),
+            data_class=cp.data_class,
         )
 
     @staticmethod

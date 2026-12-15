@@ -123,6 +123,12 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
 - The app icon is now Sim. PNG icons (192, 512, maskable, Apple touch) are rendered from
   `web/public/icon.svg` with `node web/scripts/render-icons.mjs`, so the app can be
   installed to the Dock or a home screen.
+- Phase 7 red-team suite (`backend/tests/integration/redteam/`): a table-driven attack
+  catalogue with a compromised (scripted) model, exfiltration-channel tests, a golden
+  list of built-in tools (category, output class, trust flags, owning module) and an
+  IDOR sweep that a second account runs against every id route in the OpenAPI document.
+- Policy `[remote] sensitive` (default `require_approval` from `confidential`): a remote
+  (MCP) tool call needs approval while the run holds confidential or restricted data.
 
 ### Changed
 - ADR-0012's in-process run execution and in-memory SSE bus are replaced by the worker
@@ -140,6 +146,9 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   network because the API port is never published and Caddy overwrites
   `X-Forwarded-For`. (Docker Desktop on macOS still hides client addresses at the port
   forwarder; Linux hosts keep them.)
+- Security (Phase 7): a notification link is kept only if it is a path inside the app;
+  `javascript:`, other origins (`//host`, `/\\host`) and control characters are dropped
+  on the server, not just in the UI.
 - Rule condition `contains` now ignores Turkish letter case ("FİYAT" matches "fiyat");
   `casefold()` turned "İ" into "i" + a combining dot.
 - Expired memories are now hard-deleted by the maintenance job (Phase 3 gap).

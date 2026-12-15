@@ -23,6 +23,10 @@ sensitive_read = "require_approval"
 # content is in the run, every remote call needs approval, whatever its category.
 [remote]
 tainted = "require_approval"
+# Once the run holds data of this class or higher (a tool returned it), every remote
+# call needs approval too: its arguments could carry that data out (Phase 7).
+sensitive = "require_approval"
+sensitive_from = "confidential"
 
 # Per-tool overrides by tool name (can only be set by the owner, never by the agent).
 [tools]

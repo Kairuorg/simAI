@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from simai.core.classification import ToolCategory
+from simai.core.classification import DataClass, ToolCategory
 
 
 class Decision(StrEnum):
@@ -29,6 +29,8 @@ class PolicyInput:
     emergency_stop: bool = False
     # The call sends its arguments to a third party (remote MCP tool).
     remote: bool = False
+    # The most sensitive data the run holds so far (raised by tool outputs).
+    data_class: DataClass = DataClass.PERSONAL
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,11 +58,13 @@ class PolicyEngine:
         tainted: dict[ToolCategory, Decision],
         tools: dict[str, Decision],
         remote_tainted: Decision | None = None,
+        remote_sensitive: tuple[DataClass, Decision] | None = None,
     ) -> None:
         self._categories = categories
         self._tainted = tainted
         self._tools = tools
         self._remote_tainted = remote_tainted
+        self._remote_sensitive = remote_sensitive
 
     @classmethod
     def load(cls, path: Path | None = None) -> "PolicyEngine":
@@ -79,7 +83,14 @@ class PolicyEngine:
         remote_tainted = (
             _decision(remote["tainted"], "remote.tainted") if "tainted" in remote else None
         )
-        return cls(categories, tainted, tools, remote_tainted)
+        remote_sensitive: tuple[DataClass, Decision] | None = None
+        if "sensitive" in remote:
+            try:
+                floor = DataClass(str(remote.get("sensitive_from", DataClass.CONFIDENTIAL)))
+            except ValueError as exc:
+                raise PolicyConfigError("Invalid data class in remote.sensitive_from") from exc
+            remote_sensitive = (floor, _decision(remote["sensitive"], "remote.sensitive"))
+        return cls(categories, tainted, tools, remote_tainted, remote_sensitive)
 
     def evaluate(self, request: PolicyInput) -> PolicyDecision:
         if request.emergency_stop:
@@ -112,6 +123,19 @@ class PolicyEngine:
             return PolicyDecision(
                 remote, "tainted:remote", "Untrusted content is present and the tool is remote"
             )
+        if self._remote_sensitive is not None and request.remote:
+            floor, sensitive = self._remote_sensitive
+            if (
+                request.data_class.rank >= floor.rank
+                and sensitive.strictness > result.decision.strictness
+            ):
+                # The arguments could carry what the run has read; confidential data
+                # never leaves for a third party without the owner seeing it first.
+                return PolicyDecision(
+                    sensitive,
+                    "sensitive:remote",
+                    "The run holds confidential data and the tool is remote",
+                )
         return result
 
     def visible(self, tool_name: str, category: ToolCategory, *, emergency_stop: bool) -> bool:

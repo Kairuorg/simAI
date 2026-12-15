@@ -4,6 +4,7 @@ Delivery rules live here, in code. Quiet hours come from the assistant profile a
 are evaluated in the owner's time zone; ``high`` priority is delivered immediately.
 """
 
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
@@ -84,6 +85,20 @@ async def deliver_after(
     return until or now
 
 
+_LINK_FORBIDDEN = re.compile(r"[\\\x00-\x1f\x7f]")
+
+
+def app_link(link: str | None) -> str | None:
+    """A notification opens a page of this app only: an absolute path, never another
+    origin (``//host``), a scheme (``javascript:``) or control characters. Anything else
+    is dropped, so a title or link from untrusted text cannot lead the owner away."""
+    if not link or not link.startswith("/") or link.startswith("//"):
+        return None
+    if _LINK_FORBIDDEN.search(link) or len(link) > 512:
+        return None
+    return link
+
+
 async def create(
     db: AsyncSession,
     owner_id: uuid.UUID,
@@ -101,6 +116,7 @@ async def create(
     now = now or utcnow()
     title = title.strip()[:MAX_TITLE] or kind
     body = body.strip()[:MAX_BODY]
+    link = app_link(link)
     if group_key is not None:
         existing = (
             await db.execute(

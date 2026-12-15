@@ -53,6 +53,43 @@ def test_remote_tools_in_a_tainted_run_always_need_approval() -> None:
     assert destructive.decision is Decision.DENY
 
 
+@pytest.mark.parametrize(
+    ("data_class", "expected"),
+    [
+        (DataClass.PUBLIC, Decision.ALLOW),
+        (DataClass.PERSONAL, Decision.ALLOW),  # an ordinary chat: remote search stays usable
+        (DataClass.CONFIDENTIAL, Decision.REQUIRE_APPROVAL),
+        (DataClass.RESTRICTED, Decision.REQUIRE_APPROVAL),
+    ],
+)
+def test_confidential_data_never_reaches_a_remote_tool_unseen(
+    data_class: DataClass, expected: Decision
+) -> None:
+    result = ENGINE.evaluate(
+        PolicyInput("mcp_x_y", ToolCategory.READ_ONLY, remote=True, data_class=data_class)
+    )
+    assert result.decision is expected
+    if expected is Decision.REQUIRE_APPROVAL:
+        assert result.rule == "sensitive:remote"
+    # Local tools are not affected; stricter rules still win.
+    local = ENGINE.evaluate(PolicyInput("t", ToolCategory.READ_ONLY, data_class=data_class))
+    assert local.decision is Decision.ALLOW
+    paid = ENGINE.evaluate(
+        PolicyInput("mcp_x_y", ToolCategory.FINANCIAL, remote=True, data_class=data_class)
+    )
+    assert paid.decision is Decision.DENY
+
+
+def test_remote_sensitive_floor_must_be_a_data_class(tmp_path: Path) -> None:
+    bad = tmp_path / "p.toml"
+    bad.write_text(
+        '[categories]\nread_only = "allow"\n'
+        '[remote]\nsensitive = "require_approval"\nsensitive_from = "secret"\n'
+    )
+    with pytest.raises(PolicyConfigError):
+        PolicyEngine.load(bad)
+
+
 def test_emergency_stop_wins() -> None:
     result = ENGINE.evaluate(PolicyInput("t", ToolCategory.READ_ONLY, emergency_stop=True))
     assert (result.decision, result.rule) == (Decision.DENY, "emergency_stop")

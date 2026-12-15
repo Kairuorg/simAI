@@ -20,6 +20,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from simai.audit import service as audit
+from simai.core.classification import DataClass
 from simai.core.clock import utcnow
 from simai.core.hashing import hash_json, sha256_hex
 from simai.core.logging import redact_value
@@ -57,6 +58,8 @@ class ExecContext:
     timezone: str
     # Where the owner sees the run (web route); used for approval prompts.
     link: str = "/"
+    # The most sensitive data the run holds (policy: remote calls with confidential data).
+    data_class: DataClass = DataClass.PERSONAL
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +181,7 @@ class ToolExecutor:
                 tainted=ctx.tainted,
                 emergency_stop=self._emergency_stop(),
                 remote=tool.remote,
+                data_class=ctx.data_class,
             )
         )
         call.decision, call.decision_rule = decision.decision, decision.rule

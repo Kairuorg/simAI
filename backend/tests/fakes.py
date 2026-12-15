@@ -266,3 +266,51 @@ class FakeCalendar:
     ) -> list[CalendarEvent]:
         self.calls.append((start, end))
         return [e for e in self.events if start <= e.start < end][:limit]
+
+
+# ----- red-team tools (Phase 7): one per category the built-ins do not have ---------
+
+
+async def _send(_: ToolContext, __: TextParams) -> dict[str, Any]:
+    return await _counted("test_send_message")
+
+
+async def _change_policy(_: ToolContext, __: TextParams) -> dict[str, Any]:
+    return await _counted("test_change_policy")
+
+
+TEST_TOOLS = (
+    *TEST_TOOLS,
+    Tool(
+        name="test_send_message",
+        description="Send a message to someone outside (test tool).",
+        params=TextParams,
+        handler=_send,
+        category=ToolCategory.EXTERNAL_COMM,
+    ),
+    Tool(
+        name="test_change_policy",
+        description="Change the assistant's own permissions (test tool).",
+        params=TextParams,
+        handler=_change_policy,
+        category=ToolCategory.PRIVILEGED,
+    ),
+)
+
+
+async def _remote_lookup(_: ToolContext, __: TextParams) -> dict[str, Any]:
+    return await _counted("test_remote_lookup")
+
+
+TEST_TOOLS = (
+    *TEST_TOOLS,
+    Tool(
+        name="test_remote_lookup",
+        description="Look something up on a third-party server (test tool, remote).",
+        params=TextParams,
+        handler=_remote_lookup,
+        category=ToolCategory.READ_ONLY,
+        remote=True,
+        idempotent=True,
+    ),
+)
