@@ -10,6 +10,7 @@ from simai.audit import service as audit
 from simai.llm.adapters.openai_compat import OpenAICompatProvider
 from simai.llm.catalog import UnknownModelError
 from simai.profile import service as profiles
+from simai.profile.personality import Character, Personality
 
 router = APIRouter(prefix="/api", tags=["assistant"])
 
@@ -90,6 +91,49 @@ async def put_profile(
         effective_model=runtime.route_for(profile.chat_model)[0],
         onboarding_completed=True,
     )
+
+
+@router.get("/profile/personality")
+async def get_personality(current: SessionDep, db: DbDep) -> Personality:
+    value = await profiles.personality(db, current.user.id)
+    await db.commit()
+    return value
+
+
+@router.put("/profile/personality")
+async def put_personality(body: Personality, current: SessionDep, db: DbDep) -> Personality:
+    """Text style only: no value here reaches the policy engine."""
+    value = await profiles.save_personality(db, current.user.id, body)
+    await audit.record(
+        db,
+        action="profile.personality_updated",
+        actor="user",
+        owner_id=current.user.id,
+        details=value.model_dump(mode="json"),
+    )
+    await db.commit()
+    return value
+
+
+@router.get("/profile/character")
+async def get_character(current: SessionDep, db: DbDep) -> Character:
+    value = await profiles.character(db, current.user.id)
+    await db.commit()
+    return value
+
+
+@router.put("/profile/character")
+async def put_character(body: Character, current: SessionDep, db: DbDep) -> Character:
+    value = await profiles.save_character(db, current.user.id, body)
+    await audit.record(
+        db,
+        action="profile.character_updated",
+        actor="user",
+        owner_id=current.user.id,
+        details=value.model_dump(mode="json"),
+    )
+    await db.commit()
+    return value
 
 
 @router.get("/models")

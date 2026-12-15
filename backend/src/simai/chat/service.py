@@ -16,6 +16,7 @@ from simai.harness.engine import Harness
 from simai.harness.models import Run
 from simai.harness.state import RunBudgets
 from simai.llm.types import ChatMessage
+from simai.profile import service as profiles
 
 RUN_KIND = "chat"
 MAX_MESSAGE_CHARS = 20_000
@@ -166,6 +167,7 @@ async def post_user_message(
             assistant_name=settings.assistant_name,
             locale=settings.locale,
             timezone=settings.timezone,
+            personality=await profiles.personality(db, owner_id),
         ),
         messages=history,
         route=settings.route,

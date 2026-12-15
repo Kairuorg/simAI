@@ -11,6 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from simai.core.clock import utcnow
 from simai.profile.models import AssistantProfile
+from simai.profile.personality import (
+    Character,
+    Personality,
+    load_character,
+    load_personality,
+)
 
 DEFAULT_NAME = "SimAI"
 MAX_NAME_LENGTH = 40
@@ -111,9 +117,40 @@ async def autonomy(db: AsyncSession, owner_id: uuid.UUID) -> Autonomy:
 
 async def mark_errors_seen(db: AsyncSession, owner_id: uuid.UUID, now: datetime) -> None:
     """The owner looked at the failures; the companion stops showing "error"."""
+    profile = await _ensure(db, owner_id)
+    profile.companion_errors_seen_at = now
+    await db.flush()
+
+
+async def _ensure(db: AsyncSession, owner_id: uuid.UUID) -> AssistantProfile:
     profile = await get(db, owner_id)
     if profile is None:
         profile = AssistantProfile(owner_id=owner_id, assistant_name=DEFAULT_NAME)
         db.add(profile)
-    profile.companion_errors_seen_at = now
+    return profile
+
+
+async def personality(db: AsyncSession, owner_id: uuid.UUID) -> Personality:
+    profile = await get(db, owner_id)
+    return load_personality(profile.personality if profile else None)
+
+
+async def character(db: AsyncSession, owner_id: uuid.UUID) -> Character:
+    profile = await get(db, owner_id)
+    return load_character(profile.character if profile else None)
+
+
+async def save_personality(
+    db: AsyncSession, owner_id: uuid.UUID, value: Personality
+) -> Personality:
+    profile = await _ensure(db, owner_id)
+    profile.personality = value.model_dump(mode="json")
     await db.flush()
+    return value
+
+
+async def save_character(db: AsyncSession, owner_id: uuid.UUID, value: Character) -> Character:
+    profile = await _ensure(db, owner_id)
+    profile.character = value.model_dump(mode="json")
+    await db.flush()
+    return value
