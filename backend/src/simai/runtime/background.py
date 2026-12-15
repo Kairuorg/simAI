@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from simai.auth import service as auth
 from simai.core.config import Settings
-from simai.core.db import create_engine, create_sessionmaker
+from simai.core.db import create_sessionmaker, engine_for
 from simai.core.pg import Listener, advisory_lock
 from simai.feeds import service as feeds
 from simai.harness import engine as harness_engine
@@ -174,7 +174,7 @@ async def _wait(stop: asyncio.Event, seconds: float) -> None:
 
 async def run_worker(settings: Settings) -> None:
     """``python -m simai worker``: run jobs and the scheduler until SIGTERM/SIGINT."""
-    engine = create_engine(settings.database_url.get_secret_value())
+    engine = engine_for(settings, jobs=settings.worker_concurrency)
     sessionmaker = create_sessionmaker(engine)
     keyring = Keyring.from_file(settings.master_key_file) if settings.master_key_file else None
     runtime = build_runtime(settings, sessionmaker, keyring=keyring)

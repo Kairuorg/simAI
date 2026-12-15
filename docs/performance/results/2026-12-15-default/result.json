@@ -1,0 +1,220 @@
+{
+  "base_url": "http://localhost:18090",
+  "quick": false,
+  "api": {
+    "1": {
+      "n": 3661,
+      "p50_ms": 4.4,
+      "p95_ms": 10.6,
+      "max_ms": 35.9,
+      "mean_ms": 5.5,
+      "requests": 3661,
+      "rps": 183.1,
+      "errors": {},
+      "error_rate": 0.0
+    },
+    "10": {
+      "n": 6728,
+      "p50_ms": 25.0,
+      "p95_ms": 57.5,
+      "max_ms": 200.1,
+      "mean_ms": 29.7,
+      "requests": 6728,
+      "rps": 336.4,
+      "errors": {},
+      "error_rate": 0.0
+    },
+    "50": {
+      "n": 6132,
+      "p50_ms": 132.5,
+      "p95_ms": 384.2,
+      "max_ms": 2441.3,
+      "mean_ms": 163.4,
+      "requests": 6132,
+      "rps": 306.6,
+      "errors": {},
+      "error_rate": 0.0
+    }
+  },
+  "chat": {
+    "1": {
+      "runs": 3,
+      "completed": 3,
+      "failures": [],
+      "statuses": {
+        "completed": 3
+      },
+      "post": {
+        "n": 3,
+        "p50_ms": 37.9,
+        "p95_ms": 55.7,
+        "max_ms": 55.7,
+        "mean_ms": 41.8
+      },
+      "queue_lag": {
+        "n": 3,
+        "p50_ms": 62.0,
+        "p95_ms": 98.0,
+        "max_ms": 98.0,
+        "mean_ms": 70.9
+      },
+      "ttft": {
+        "n": 3,
+        "p50_ms": 541.6,
+        "p95_ms": 597.5,
+        "max_ms": 597.5,
+        "mean_ms": 556.0
+      },
+      "total": {
+        "n": 3,
+        "p50_ms": 2902.4,
+        "p95_ms": 2928.6,
+        "max_ms": 2928.6,
+        "mean_ms": 2894.3
+      }
+    },
+    "5": {
+      "runs": 15,
+      "completed": 15,
+      "failures": [],
+      "statuses": {
+        "completed": 15
+      },
+      "post": {
+        "n": 15,
+        "p50_ms": 51.1,
+        "p95_ms": 73.2,
+        "max_ms": 75.4,
+        "mean_ms": 54.4
+      },
+      "queue_lag": {
+        "n": 15,
+        "p50_ms": 103.6,
+        "p95_ms": 2825.6,
+        "max_ms": 2852.4,
+        "mean_ms": 643.7
+      },
+      "ttft": {
+        "n": 15,
+        "p50_ms": 569.1,
+        "p95_ms": 3321.2,
+        "max_ms": 3321.3,
+        "mean_ms": 1116.5
+      },
+      "total": {
+        "n": 15,
+        "p50_ms": 2855.2,
+        "p95_ms": 5626.8,
+        "max_ms": 5679.8,
+        "mean_ms": 3401.6
+      }
+    },
+    "20": {
+      "runs": 60,
+      "completed": 60,
+      "failures": [],
+      "statuses": {
+        "completed": 60
+      },
+      "post": {
+        "n": 60,
+        "p50_ms": 260.6,
+        "p95_ms": 380.2,
+        "max_ms": 396.4,
+        "mean_ms": 265.3
+      },
+      "queue_lag": {
+        "n": 60,
+        "p50_ms": 5853.5,
+        "p95_ms": 11440.4,
+        "max_ms": 11518.4,
+        "mean_ms": 5838.9
+      },
+      "ttft": {
+        "n": 60,
+        "p50_ms": 6331.1,
+        "p95_ms": 11907.5,
+        "max_ms": 11980.6,
+        "mean_ms": 6303.1
+      },
+      "total": {
+        "n": 60,
+        "p50_ms": 8572.3,
+        "p95_ms": 14234.0,
+        "max_ms": 14265.3,
+        "mean_ms": 8579.8
+      }
+    }
+  },
+  "approval": {
+    "repeats": 10,
+    "statuses": {
+      "completed": 10
+    },
+    "until_approval_card": {
+      "n": 10,
+      "p50_ms": 1135.6,
+      "p95_ms": 1390.1,
+      "max_ms": 1390.1,
+      "mean_ms": 1162.7
+    },
+    "approve_to_completed": {
+      "n": 10,
+      "p50_ms": 635.4,
+      "p95_ms": 681.7,
+      "max_ms": 681.7,
+      "mean_ms": 639.5
+    }
+  },
+  "fanout": {
+    "1": {
+      "n": 1,
+      "p50_ms": 95.8,
+      "p95_ms": 95.8,
+      "max_ms": 95.8,
+      "mean_ms": 95.8,
+      "delivered": 1,
+      "devices": 1
+    },
+    "5": {
+      "n": 5,
+      "p50_ms": 67.3,
+      "p95_ms": 68.5,
+      "max_ms": 68.5,
+      "mean_ms": 67.3,
+      "delivered": 5,
+      "devices": 5
+    },
+    "20": {
+      "n": 20,
+      "p50_ms": 45.1,
+      "p95_ms": 55.8,
+      "max_ms": 59.8,
+      "mean_ms": 45.6,
+      "delivered": 20,
+      "devices": 20
+    }
+  },
+  "bulk": {
+    "runs": 1000,
+    "concurrency": 20,
+    "completed": 1000,
+    "failures": 0,
+    "seconds": 762.1,
+    "runs_per_second": 1.31,
+    "total": {
+      "n": 1000,
+      "p50_ms": 13966.7,
+      "p95_ms": 22220.6,
+      "max_ms": 31184.8,
+      "mean_ms": 14963.0
+    },
+    "queue_lag": {
+      "n": 1000,
+      "p50_ms": 11206.4,
+      "p95_ms": 16209.6,
+      "max_ms": 28368.8,
+      "mean_ms": 11957.9
+    }
+  }
+}

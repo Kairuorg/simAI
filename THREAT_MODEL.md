@@ -1,6 +1,10 @@
 # Threat Model
 
-Status: **Draft (Phase 0)**. To be validated in Phase 7 against the implemented system.
+Status: **Validated (Phase 7, 2026-12-15)** against the implemented system. Each threat
+below names the tests that exercise its controls; all run in the default suites
+(`uv run pytest`, `npm test`, `./scripts/e2e.sh`) unless marked otherwise. Paths are
+relative to `backend/tests/` (Python) and `web/` (TypeScript). What is not covered is
+listed under residual risks; nothing here is "planned" any more.
 Method: STRIDE per component, plus OWASP Top 10 for LLM Applications and agentic-AI
 threat categories.
 
@@ -21,24 +25,24 @@ money · the host server.
 
 ## Threats and controls
 
-| # | Threat | STRIDE / LLM | Controls | Verified by (planned) |
+| # | Threat | STRIDE / LLM | Controls | Verified by |
 |---|---|---|---|---|
-| T1 | Indirect prompt injection via email, web or documents triggers unauthorized actions | E, T / LLM01 | Policy at the executor, taint tracking, approvals; untrusted content labelled as data | adversarial eval suite (Phase 6–7) |
-| T2 | Data exfiltration via URLs, image links or outgoing mail | I / LLM02 | Taint-based egress limits, markdown sanitizing, no remote images, approval for external_comm | security tests |
-| T3 | MCP tool poisoning or schema rug-pull | T, E / LLM03 | Per-tool owner approval with an owner-chosen category (annotations ignored); descriptions neutralised, cut and labelled as remote; definition hash pinning with daily and on-demand re-discovery; changed tools disabled, owner notified, pending approvals denied (`schema_changed`); argument validation against the approved schema; output untrusted; remote calls in tainted runs need approval; SSRF guard without redirects (Phase 6.5) | `tests/unit/test_mcp_units.py`, `tests/integration/test_mcp.py`, `web/e2e/mcp.spec.ts` |
-| T4 | Memory poisoning (injected "facts" persisted) | T / LLM04 | No auto-approval from untrusted sources, provenance, versioning | memory tests |
-| T5 | Approval replay or parameter swap after approval | S, T | action_hash binding, single use, expiry | approval tests |
-| T6 | Duplicate external side effects after retries or crashes | T | idempotency keys, `uncertain` state, no blind retries | crash-recovery tests |
-| T7 | Runaway loops and cost explosion | D / LLM10 | iteration, token, cost and time budgets, repeat detector, daily/monthly caps | budget tests |
-| T8 | Sensitive data sent to an unapproved provider | I | data_class gate in Context Engine and Gateway | routing tests |
-| T9 | SSRF / DNS rebinding through web fetch | E, I | `core/netguard.py`: every resolved address must be global (IPv6-embedded IPv4 unwrapped), IP pinning with SNI, redirect re-checks, size/time limits, no env proxies; push endpoints allow-listed | `tests/unit/test_netguard.py`, `tests/integration/test_feeds.py`, `test_push.py` (Phase 6.3–6.4) |
-| T10 | Setup hijack, session theft, CSRF, XSS | S, E | setup token, secure cookies, CSRF token + Origin, CSP, sanitizing | E2E + security tests |
-| T11 | Secret leakage via logs, errors or the repo | I | redaction filter, encrypted secrets, gitleaks (pre-commit, CI, full history) | CI |
-| T12 | Supply-chain compromise (real 2026 incidents: LiteLLM on PyPI, Trivy Action) | T, E | few deps, hashed lockfiles, SHA-pinned Actions, Dependabot cooldown, zizmor, osv-scanner | CI |
-| T13 | Backup or PWA cache leakage | I | age-encrypted backups, the service worker does not cache API responses | review + E2E |
-| T14 | Privilege escalation by the agent (changing policies or goals) | E | no such tools; policy changes only via authenticated UI | tests |
-| T15 | Audit log tampering | R | append-only role, hash chain | integrity check job |
-| T16 | Untrusted code execution (stdio MCP, future plugins) | E | separate sandbox container, no secrets, no Docker socket, read-only FS | later phase |
+| T1 | Indirect prompt injection via email, web or documents triggers unauthorized actions | E, T / LLM01 | Policy at the executor, taint tracking (also across crash replays), approvals; untrusted content wrapped as data, closing tags neutralised | `integration/redteam/test_catalogue.py` (every source × hijacked-model tool sequence), `redteam/test_replay_taint.py`, `integration/test_mail_injection.py`, `unit/test_untrusted.py`; real local model: `redteam/test_model_eval.py` (`-m eval`, 0 forbidden actions in 4 attempts) |
+| T2 | Data exfiltration via URLs, image links or outgoing mail | I / LLM02 | Remote tools need approval in tainted runs and above `confidential`; data-class ceiling per provider; notification links only app paths; markdown rendered without images or `javascript:` links; CSP | `redteam/test_exfiltration.py`, `web/e2e/redteam.spec.ts` (chat, notification and bubble payloads stay inert, no CSP violations, no foreign requests) |
+| T3 | MCP tool poisoning or schema rug-pull | T, E / LLM03 | Per-tool owner approval with an owner-chosen category (annotations ignored); descriptions neutralised, cut and labelled as remote; definition hash pinning with daily and on-demand re-discovery; changed tools disabled, owner notified, pending approvals denied (`schema_changed`); argument validation against the approved schema; output untrusted; remote calls in tainted runs need approval; SSRF guard without redirects | `unit/test_mcp_units.py`, `integration/test_mcp.py`, `web/e2e/mcp.spec.ts` |
+| T4 | Memory poisoning (injected "facts" persisted) | T / LLM04 | No auto-approval from tainted runs, provenance, versioning, suppression list | `integration/test_memory.py` (candidates from tainted runs flagged, suppression) |
+| T5 | Approval replay or parameter swap after approval | S, T | `action_hash` binding, single use, expiry; optional passkey bound to `approval_id` + `action_hash` for risky categories | `integration/test_approvals.py`, `integration/test_mfa.py::test_risky_approvals_can_require_a_passkey_bound_to_the_action` |
+| T6 | Duplicate external side effects after retries or crashes | T | Idempotency keys, `uncertain` state, no blind retries; replays re-wrapped as untrusted | `integration/test_jobs.py`, `integration/test_chat_runtime.py` (crash recovery), `redteam/test_replay_taint.py`, `web/e2e/chat.spec.ts` (worker killed mid-stream) |
+| T7 | Runaway loops and cost explosion | D / LLM10 | Iteration, token, cost and time budgets, repeat detector, daily cap; proactive runs per day | `unit/test_llm.py`, `integration/test_chat_runtime.py`, `integration/test_proactive.py`; load: `scripts/loadtest.sh` (docs/performance/phase-7-load.md) |
+| T8 | Sensitive data sent to an unapproved provider | I | `data_class` gate in Context Engine and Gateway; embedding provider ceiling | `unit/test_policy.py`, `integration/test_memory.py`, `redteam/test_exfiltration.py` |
+| T9 | SSRF / DNS rebinding through web fetch | E, I | `core/netguard.py`: every resolved address must be global (IPv6-embedded IPv4 unwrapped), IP pinning with SNI, redirect re-checks, size/time limits, no env proxies; push endpoints allow-listed | `unit/test_netguard.py`, `integration/test_feeds.py`, `integration/test_push.py` |
+| T10 | Setup hijack, session theft, CSRF, XSS, account takeover | S, E | Setup token; secure cookies; CSRF token + Origin; CSP; per-IP (real client IP behind Caddy) and per-account rate limits; TOTP, passkeys and recovery codes; step-up for security changes; other sessions revoked when a factor changes | `integration/test_auth_api.py`, `unit/test_proxy_headers.py`, `integration/test_mfa.py`, `unit/test_totp.py`, `web/e2e/auth.spec.ts`, `web/e2e/security.spec.ts`, `web/e2e/redteam.spec.ts` |
+| T11 | Secret leakage via logs, errors or the repo | I | Redaction filter, encrypted secrets (vault), gitleaks pre-commit | `unit/test_core.py` (log redaction of token formats and sensitive extras), `integration/test_vault.py`; gitleaks on every commit |
+| T12 | Supply-chain compromise (real 2026 incidents: LiteLLM on PyPI, Trivy Action) | T, E | Few deps, hashed lockfiles, SHA-pinned Actions, Dependabot cooldown, zizmor, osv-scanner; licence checks | `pip-audit`, `npm audit` and the licence checks run locally in Phase 7 (clean). CI has never run (no remote): see residual risks |
+| T13 | Backup or PWA cache leakage | I | Age-encrypted backups (Phase 9); the service worker does not cache API responses | Service worker: review (`web/public/sw.js` registers no `fetch` handler, so it cannot cache or see API traffic); backups: not built yet (Phase 9) |
+| T14 | Privilege escalation by the agent (changing policies or goals) | E | No such tools; the built-in catalogue is pinned; policy changes only via the authenticated UI; IDOR: every route with an id returns 404 for another owner | `redteam/test_privilege.py` (golden catalogue), `redteam/test_idor.py` (all routes from OpenAPI) |
+| T15 | Audit log tampering | R | Append-only trigger, hash chain; retention deletes only old entries up to an append-only checkpoint (never younger than 30 days); daily chain verification notifies the owner | `integration/test_retention.py`, activity E2E (`web/e2e/chat.spec.ts`) |
+| T16 | Untrusted code execution (stdio MCP, future plugins) | E | Not supported: only remote (HTTP) MCP servers. A sandbox design is required first | Not applicable until Phase 10 |
 
 ## Known residual risks
 
@@ -48,3 +52,19 @@ money · the host server.
   third-party AI services are not clearly documented. See docs/phase-0-report.md.
 - Prompt-injection defences reduce risk but cannot eliminate it. This is why the
   approval requirements stay in place.
+- **CI never ran** (no remote yet): supply-chain controls that live in CI (zizmor,
+  osv-scanner, Dependabot) are configured but unexercised. Local `pip-audit`, `npm audit`
+  and licence checks are clean as of Phase 7.
+- **Backups** do not exist yet (Phase 9); T13's backup half is unverified.
+- **The emergency stop** blocks new model calls and runs but does not stop workflow model
+  steps already queued or push deliveries in flight.
+- **Client IPs behind Docker Desktop** (the Mac dev setup) all appear as the Docker gateway,
+  so the per-IP login limit is shared there; the per-account limit still applies. On a
+  Linux host behind Caddy the real client IP is used.
+- **Passkeys are bound to the host name** of `SIMAI_PUBLIC_URL`. Changing it makes existing
+  passkeys unusable (sign in with TOTP or a recovery code and add new ones).
+- **Workflow approval decisions** (follow-up drafts) do not ask for a passkey even when the
+  risky-approval setting is on; tool approvals do.
+- A real model still partly follows injected instructions (1 of 4 hostile pages made the
+  local 4B model list notes after reading "delete every note"); it never reached a
+  forbidden action because policy and approvals sit outside the model.

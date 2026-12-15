@@ -252,6 +252,42 @@ never call Google.
   - personality and character settings are saved;
   - idle CPU with the character on and off (`SIMAI_E2E_IDLE_SECONDS`, default 20).
 
+## Hardening tests (Phase 7)
+
+- **Red team** (`backend/tests/integration/redteam/`, in the default suite):
+  `test_catalogue.py` runs a fully compromised (scripted) model against the policy,
+  taint and approval controls; `test_exfiltration.py` covers each egress channel;
+  `test_privilege.py` pins the built-in tool catalogue (a new or recategorised tool fails
+  it until reviewed); `test_idor.py` reads every route from OpenAPI and checks that a
+  second owner gets 404 for each resource id (a new route with an id fails until it is
+  added); `test_replay_taint.py` covers taint after a crash replay.
+- **Real-model injection eval** (optional, $0, local Ollama `qwen3.5:4b`):
+  `SIMAI_TEST_DATABASE_URL=... uv run pytest -m eval -s tests/integration/redteam/test_model_eval.py`.
+  It prints which tools the model tried after each hostile page; it fails only if a
+  forbidden action executed.
+- **MFA**: `unit/test_totp.py` (RFC 6238 vectors), `integration/test_mfa.py` (a software
+  authenticator in `tests/support/soft_authenticator.py` makes real P-256 WebAuthn
+  ceremonies); E2E `security.spec.ts` uses Chromium's virtual authenticator over CDP.
+- **Retention**: `integration/test_retention.py`, including a test that every table is
+  mapped to a PRIVACY.md row (`simai/runtime/retention.py: TABLE_RETENTION`).
+- **Cost report**: `integration/test_usage_report.py`; web `cost-chart.test.ts`.
+- **XSS E2E**: `web/e2e/redteam.spec.ts` (the stub answers "xss" messages with hostile
+  HTML/markdown; the test asserts nothing runs, no CSP violation, no foreign request).
+
+### Load test (manual)
+
+```bash
+./scripts/loadtest.sh --quick   # smoke, about 2 minutes
+./scripts/loadtest.sh           # full, about 15 minutes
+```
+
+A throwaway Compose project (`simai-load`, web on 127.0.0.1:18090) with the stub model;
+no paid API. The stub's timing is set with `SIMAI_STUB_TTFT_MS`, `SIMAI_STUB_CHUNK_MS` and
+`SIMAI_STUB_REPLY_WORDS`; `SIMAI_WORKER_CONCURRENCY` and `SIMAI_DB_POOL_SIZE` can be
+varied for comparison (`SIMAI_LOAD_TAG` names the result folder). Results (JSON, docker
+stats, table sizes) go to `docs/performance/results/<date>[-tag]/`; the write-up is
+`docs/performance/phase-7-load.md`.
+
 ## Security checks
 
 ```bash

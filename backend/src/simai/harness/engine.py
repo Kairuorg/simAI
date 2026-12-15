@@ -787,3 +787,15 @@ class Harness:
             await self.bus.publish(run.id, "message.created", message)
         await self.bus.publish(run.id, "run.status", {"status": status, "error": run.error})
         await self.bus.close(run.id)
+
+
+async def run_kinds(
+    db: AsyncSession, owner_id: uuid.UUID, run_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """The kind (chat, proactive, briefing, followup...) of each of the owner's runs."""
+    if not run_ids:
+        return {}
+    rows = await db.execute(
+        select(Run.id, Run.kind).where(Run.owner_id == owner_id, Run.id.in_(run_ids))
+    )
+    return {run_id: kind for run_id, kind in rows.all()}

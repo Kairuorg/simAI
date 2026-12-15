@@ -133,6 +133,19 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   sessions signed out on factor changes, optional passkey for risky approvals bound to
   the action, `python -m simai reset-mfa`, auth audit events (`auth.*`), a Security page
   and an HTTPS-without-MFA banner. Migration 0013.
+- Phase 7 cost report: `GET /api/activity/usage/report?from&to&group=day|model|kind`
+  (owner's local days, run kinds from the run records, month-end projection) with CSV
+  export (cells cannot start a spreadsheet formula); the activity page shows the last 30
+  days as CSS bars, the split by kind and a CSV download.
+- Phase 7 load test: `scripts/loadtest.sh` + `backend/tools/loadtest.py` in a throwaway
+  Compose project with the stub model (API latency, concurrent chat runs with queue lag
+  and time to first token, approval round trip, notification fan-out to companion
+  streams, bulk runs with database growth and docker stats). The stub model's latency
+  and reply length are configurable and it estimates prompt tokens from the request.
+  Results in `docs/performance/`.
+- Configurable database pool (`SIMAI_DB_POOL_SIZE`, `SIMAI_DB_MAX_OVERFLOW`,
+  `SIMAI_DB_POOL_TIMEOUT_SECONDS`).
+- THREAT_MODEL.md validated: each threat maps to the tests that exercise it.
 - Phase 7 retention: a daily pass deletes audit entries after 180 days through a narrow
   trigger path (checkpoint, a transaction flag, never entries younger than 30 days),
   strips run transcripts, tool payloads and approval previews after 30 days, deletes
@@ -148,6 +161,16 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   and the PostgreSQL-backed bus (ADR-0014).
 
 ### Fixed
+- Worker database pool (found by the Phase 7 load test): each running job can hold three
+  connections (its run lock for the whole job, its session, a short one to publish an
+  event), and the LISTEN connection stays checked out, but the pool was a fixed 5 + 10.
+  With `SIMAI_WORKER_CONCURRENCY=16` jobs held a connection each while waiting for a
+  second one, and after the 30-second pool timeout 61 runs crashed
+  (`QueuePool limit … reached`). The default of 4 was close to the edge too, which
+  probably explains the rare ~30-second delay of the approval card in E2E. The pool now
+  grows by 3 per concurrent job (`core/db.py: pool_size_for`), and the concurrency is
+  capped at 20 so all processes stay under PostgreSQL's 100 connections. Regression
+  test `test_pool_sizing.py` reproduces the timeout without the change.
 - Privacy (Phase 7): PRIVACY.md promised 180 days for the audit log and 30 days for raw
   tool payloads, but nothing deleted them; sessions, setup codes and the usage ledger
   grew without limit. Now enforced (see Added).

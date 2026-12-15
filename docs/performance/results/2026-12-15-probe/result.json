@@ -1,0 +1,46 @@
+{
+  "base_url": "http://localhost:18090",
+  "quick": false,
+  "approval": {
+    "repeats": 10,
+    "statuses": {
+      "completed": 10
+    },
+    "until_approval_card": {
+      "n": 10,
+      "p50_ms": 1135.3,
+      "p95_ms": 1622.8,
+      "max_ms": 1622.8,
+      "mean_ms": 1192.3
+    },
+    "approve_to_completed": {
+      "n": 10,
+      "p50_ms": 619.7,
+      "p95_ms": 677.5,
+      "max_ms": 677.5,
+      "mean_ms": 628.1
+    }
+  },
+  "bulk": {
+    "runs": 300,
+    "concurrency": 20,
+    "completed": 300,
+    "failures": 0,
+    "seconds": 52.5,
+    "runs_per_second": 5.72,
+    "total": {
+      "n": 300,
+      "p50_ms": 2946.5,
+      "p95_ms": 4970.9,
+      "max_ms": 5866.6,
+      "mean_ms": 3412.5
+    },
+    "queue_lag": {
+      "n": 300,
+      "p50_ms": 255.5,
+      "p95_ms": 2294.6,
+      "max_ms": 3205.2,
+      "mean_ms": 715.9
+    }
+  }
+}

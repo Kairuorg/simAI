@@ -126,3 +126,24 @@ defaults are listed in [PRIVACY.md](PRIVACY.md#retention-defaults-configurable).
 The same pass verifies the audit hash chain; if it is broken the owner gets a
 high-priority notification. Purged audit entries leave a checkpoint (`audit_checkpoints`,
 itself append-only), and verification starts from it.
+
+## Resources and connection pool (Phase 7)
+
+Measured with `scripts/loadtest.sh` (docs/performance/phase-7-load.md). One owner with a
+few devices is far below these numbers; they are what the defaults survive.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SIMAI_WORKER_CONCURRENCY` | `4` | Runs and other jobs executed at once (1–20). Throughput is bound by this and the model's speed, not CPU. |
+| `SIMAI_DB_POOL_SIZE` | `5` | Base connections per process. The worker adds 3 per concurrent job. |
+| `SIMAI_DB_MAX_OVERFLOW` | `10` | Extra connections under bursts. |
+| `SIMAI_DB_POOL_TIMEOUT_SECONDS` | `30` | How long a request waits for a connection before failing. |
+
+Worst case connections: API `pool + overflow` (15) plus worker `pool + 3 × concurrency +
+overflow` (27 at the default, 75 at 20). Keep the sum under PostgreSQL's
+`max_connections` (100).
+
+Suggested limits for `compose.prod` (Phase 9), from the measured peaks with headroom:
+api 512 MiB / 1 CPU, worker 512 MiB / 1 CPU, postgres 1 GiB / 1 CPU, web (Caddy)
+128 MiB / 0.5 CPU. Measured peaks under the full load test: api 159 MiB, worker 142 MiB,
+postgres 121 MiB, web 71 MiB.

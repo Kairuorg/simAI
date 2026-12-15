@@ -13,6 +13,15 @@ Test-only: it never runs in the application. It speaks just enough of the
 - the first message containing "yavaş" stalls mid-stream until ``RELEASE`` is set
   (the worker-crash test kills the worker while it waits).
 
+Load testing (scripts/loadtest.sh) tunes it with environment variables:
+
+- ``SIMAI_STUB_TTFT_MS``: delay before the first chunk (default 0);
+- ``SIMAI_STUB_CHUNK_MS``: delay between chunks (default 20);
+- ``SIMAI_STUB_REPLY_WORDS``: length of the plain reply in words (default: the fixed reply).
+
+Prompt tokens are estimated from the request (about 4 characters per token), so the
+usage ledger reflects the real size of the system prompt, tools and context.
+
 Usage: python llm_stub.py [port] (binds SIMAI_E2E_STUB_HOST, default 127.0.0.1).
 """
 
@@ -29,6 +38,11 @@ from typing import Any
 
 MODEL = "qwen3.5:4b"
 REPLY = "Merhaba, bu bir test yanıtıdır."
+TTFT = int(os.environ.get("SIMAI_STUB_TTFT_MS", "0")) / 1000
+CHUNK = int(os.environ.get("SIMAI_STUB_CHUNK_MS", "20")) / 1000
+REPLY_WORDS = int(os.environ.get("SIMAI_STUB_REPLY_WORDS", "0"))
+if REPLY_WORDS:
+    REPLY = " ".join(["Merhaba,", *(f"kelime{i}" for i in range(REPLY_WORDS - 1))])
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
@@ -166,12 +180,19 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.rstrip("/") != "/v1/chat/completions":
             self._json(404, {"error": "not found"})
             return
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+        raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        body = json.loads(raw)
         chunks = plan(body["messages"])
+        prompt_tokens = max(1, len(raw.decode()) // 4)
+        completion_tokens = sum(
+            max(1, len(json.dumps(c["choices"][0]["delta"], ensure_ascii=False)) // 4)
+            for c in chunks
+        )
         stall = _should_stall(body["messages"])
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
+        time.sleep(TTFT)
         if stall:
             self.wfile.write(f"data: {json.dumps(chunks[0], ensure_ascii=False)}\n\n".encode())
             self.wfile.flush()
@@ -179,11 +200,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         for chunk in [
             *chunks,
-            {"choices": [], "usage": {"prompt_tokens": 50, "completion_tokens": 10}},
+            {
+                "choices": [],
+                "usage": {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens},
+            },
         ]:
             self.wfile.write(f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n".encode())
             self.wfile.flush()
-            time.sleep(0.02)
+            time.sleep(CHUNK)
         self.wfile.write(b"data: [DONE]\n\n")
 
 

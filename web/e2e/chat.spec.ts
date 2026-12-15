@@ -73,6 +73,17 @@ test.describe.serial("onboarding, streaming chat and approvals", () => {
     await page.goto("/activity");
     await expect(page.getByRole("heading", { name: "Etkinlik" })).toBeVisible();
     await expect(page.getByText("openai_compat:qwen3.5:4b").first()).toBeVisible();
+    // Cost report: 30 daily bars, the split by kind and a CSV export.
+    await expect(page.getByTestId("cost-bars").locator("li")).toHaveCount(30);
+    await expect(page.getByTestId("cost-kinds").getByText("Sohbet", { exact: true })).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: "CSV indir" }).click();
+    const csv = await (await download).createReadStream();
+    let text = "";
+    for await (const chunk of csv) text += String(chunk);
+    expect(text.split("\n")[0]).toContain(
+      "day,calls,errors,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,cost_usd",
+    );
     await page.getByRole("button", { name: "Zinciri doğrula" }).click();
     await expect(page.getByRole("status")).toContainText("Zincir sağlam");
   });

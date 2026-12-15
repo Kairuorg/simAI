@@ -73,6 +73,11 @@ services:
       SIMAI_EMBEDDING_DIMS: ${SIMAI_EMBEDDING_DIMS:-1024}
       # Background work (Phase 4): runs, events and the scheduler execute in "worker".
       SIMAI_WORKER_CONCURRENCY: ${SIMAI_WORKER_CONCURRENCY:-4}
+      SIMAI_DB_POOL_SIZE: ${SIMAI_DB_POOL_SIZE:-5}
+      SIMAI_DB_MAX_OVERFLOW: ${SIMAI_DB_MAX_OVERFLOW:-10}
+      SIMAI_AUDIT_RETENTION_DAYS: ${SIMAI_AUDIT_RETENTION_DAYS:-180}
+      SIMAI_RUN_CONTENT_RETENTION_DAYS: ${SIMAI_RUN_CONTENT_RETENTION_DAYS:-30}
+      SIMAI_RUN_RETENTION_DAYS: ${SIMAI_RUN_RETENTION_DAYS:-400}
       SIMAI_PROACTIVE_MAX_RUNS_PER_DAY: ${SIMAI_PROACTIVE_MAX_RUNS_PER_DAY:-20}
       # Google OAuth client of the operator (docs/integrations/google.md). Endpoint
       # overrides exist for the E2E fake only; prod refuses non-https endpoints.

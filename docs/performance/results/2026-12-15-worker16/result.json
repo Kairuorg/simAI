@@ -1,0 +1,156 @@
+{
+  "base_url": "http://localhost:18090",
+  "quick": false,
+  "chat": {
+    "1": {
+      "runs": 3,
+      "completed": 3,
+      "failures": [],
+      "statuses": {
+        "completed": 3
+      },
+      "post": {
+        "n": 3,
+        "p50_ms": 21.2,
+        "p95_ms": 46.6,
+        "max_ms": 46.6,
+        "mean_ms": 29.7
+      },
+      "queue_lag": {
+        "n": 3,
+        "p50_ms": 47.8,
+        "p95_ms": 94.4,
+        "max_ms": 94.4,
+        "mean_ms": 62.6
+      },
+      "ttft": {
+        "n": 3,
+        "p50_ms": 539.1,
+        "p95_ms": 591.9,
+        "max_ms": 591.9,
+        "mean_ms": 548.3
+      },
+      "total": {
+        "n": 3,
+        "p50_ms": 2849.8,
+        "p95_ms": 2921.2,
+        "max_ms": 2921.2,
+        "mean_ms": 2868.1
+      }
+    },
+    "5": {
+      "runs": 15,
+      "completed": 15,
+      "failures": [],
+      "statuses": {
+        "completed": 15
+      },
+      "post": {
+        "n": 15,
+        "p50_ms": 49.2,
+        "p95_ms": 69.2,
+        "max_ms": 77.4,
+        "mean_ms": 50.9
+      },
+      "queue_lag": {
+        "n": 15,
+        "p50_ms": 101.3,
+        "p95_ms": 142.0,
+        "max_ms": 2098.5,
+        "mean_ms": 235.3
+      },
+      "ttft": {
+        "n": 15,
+        "p50_ms": 585.8,
+        "p95_ms": 608.9,
+        "max_ms": 2570.9,
+        "mean_ms": 718.1
+      },
+      "total": {
+        "n": 15,
+        "p50_ms": 2876.1,
+        "p95_ms": 2907.6,
+        "max_ms": 4920.9,
+        "mean_ms": 3009.6
+      }
+    },
+    "20": {
+      "runs": 60,
+      "completed": 60,
+      "failures": [],
+      "statuses": {
+        "completed": 60
+      },
+      "post": {
+        "n": 60,
+        "p50_ms": 251.7,
+        "p95_ms": 355.2,
+        "max_ms": 364.6,
+        "mean_ms": 244.8
+      },
+      "queue_lag": {
+        "n": 60,
+        "p50_ms": 432.7,
+        "p95_ms": 3213.3,
+        "max_ms": 3363.5,
+        "mean_ms": 969.4
+      },
+      "ttft": {
+        "n": 60,
+        "p50_ms": 898.7,
+        "p95_ms": 3692.4,
+        "max_ms": 3839.9,
+        "mean_ms": 1438.3
+      },
+      "total": {
+        "n": 60,
+        "p50_ms": 3218.7,
+        "p95_ms": 5992.3,
+        "max_ms": 6145.9,
+        "mean_ms": 3748.2
+      }
+    }
+  },
+  "approval": {
+    "repeats": 10,
+    "statuses": {
+      "completed": 10
+    },
+    "until_approval_card": {
+      "n": 10,
+      "p50_ms": 1152.9,
+      "p95_ms": 11683.5,
+      "max_ms": 11683.5,
+      "mean_ms": 2201.2
+    },
+    "approve_to_completed": {
+      "n": 10,
+      "p50_ms": 626.0,
+      "p95_ms": 640.9,
+      "max_ms": 640.9,
+      "mean_ms": 627.0
+    }
+  },
+  "bulk": {
+    "runs": 400,
+    "concurrency": 20,
+    "completed": 400,
+    "failures": 0,
+    "seconds": 96.8,
+    "runs_per_second": 4.13,
+    "total": {
+      "n": 400,
+      "p50_ms": 3065.3,
+      "p95_ms": 12932.8,
+      "max_ms": 30900.9,
+      "mean_ms": 4696.5
+    },
+    "queue_lag": {
+      "n": 400,
+      "p50_ms": 309.5,
+      "p95_ms": 5069.5,
+      "max_ms": 23553.2,
+      "mean_ms": 1297.8
+    }
+  }
+}

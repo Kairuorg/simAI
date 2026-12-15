@@ -1,6 +1,7 @@
 # Roadmap
 
-Current phase: **Companion C1 complete locally (docs/companion/c1-report.md); awaiting owner approval for core Phase 7**.
+Current phase: **Core Phase 7 complete locally (docs/phase-7-report.md); awaiting owner
+approval for the next step (agreed order: Companion C2)**.
 Core Phase 6 — MVP-β is complete (docs/phase-6-report.md).
 Companion track: **C0 design approved 2026-12-15; C1 web character complete 2026-12-15**; see
 [docs/companion/](docs/companion/README.md).
@@ -50,9 +51,13 @@ Gmail read-only, quote follow-up workflow (drafts inside SimAI only), basic work
 engine (sequential, conditional, approval steps), Web Push, RSS, remote MCP (Streamable HTTP).
 **Accept:** email prompt-injection tests pass; follow-up produces drafts only.
 
-## Phase 7 — Hardening & evaluation
+## Phase 7 — Hardening & evaluation ✅ (see docs/phase-7-report.md, ADR-0020)
 Red-team suite, privilege-escalation and exfiltration tests, TOTP/passkeys, load and
 resource measurement, cost report.
+Also: retention enforced as PRIVACY.md states (audit checkpoints, daily chain check);
+THREAT_MODEL.md validated with a test per threat.
+Deferred: MFA required in production (owner decision in Phase 9); a passkey for
+workflow approval decisions; the emergency stop for queued workflow steps.
 
 ## Phase 8 — Public repository preparation
 License decision (owner), README with screenshots, CONTRIBUTING, CODE_OF_CONDUCT,

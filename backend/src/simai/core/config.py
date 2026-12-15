@@ -28,6 +28,12 @@ class Settings(BaseSettings):
 
     env: Environment = Environment.DEV
     database_url: SecretStr
+    # Connection pool per process (API and worker each have one); the worker adds 3
+    # per concurrent job on top. PostgreSQL's max_connections (100) must exceed the
+    # sum over all processes.
+    db_pool_size: int = Field(default=5, ge=1, le=50)
+    db_max_overflow: int = Field(default=10, ge=0, le=50)
+    db_pool_timeout_seconds: float = Field(default=30.0, gt=0)
     master_key_file: Path | None = None
     # The URL users open in the browser. Its origin is the only allowed Origin.
     public_url: str = "http://localhost:5173"
@@ -96,7 +102,10 @@ class Settings(BaseSettings):
     # Background work (ADR-0014). The worker process runs jobs and the scheduler;
     # ``embedded_worker`` runs them inside the API process instead (tests, tiny setups).
     embedded_worker: bool = False
-    worker_concurrency: int = Field(default=4, ge=1, le=64)
+    # Each concurrent job may hold 3 database connections (see core/db.py). With the
+    # default pools, 20 jobs need 75 connections in the worker plus 15 in the API,
+    # under PostgreSQL's default max_connections of 100.
+    worker_concurrency: int = Field(default=4, ge=1, le=20)
     job_lease_seconds: float = Field(default=60.0, ge=1.0)
     worker_poll_seconds: float = Field(default=2.0, gt=0)
     scheduler_tick_seconds: float = Field(default=5.0, gt=0)

@@ -29,7 +29,7 @@ from simai.api.routes import security as security_routes
 from simai.api.routes import workflows as workflow_routes
 from simai.auth import service as auth
 from simai.core.config import Environment, Settings, get_settings
-from simai.core.db import create_engine, create_sessionmaker
+from simai.core.db import create_sessionmaker, engine_for
 from simai.core.pg import Listener
 from simai.harness.events import CHANNEL as RUN_EVENTS_CHANNEL
 from simai.integrations.calendar import CalendarProvider
@@ -81,7 +81,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-        engine = create_engine(settings.database_url.get_secret_value())
+        engine = engine_for(
+            settings, jobs=settings.worker_concurrency if settings.embedded_worker else 0
+        )
         app.state.engine = engine
         app.state.sessionmaker = create_sessionmaker(engine)
         if settings.master_key_file is not None:

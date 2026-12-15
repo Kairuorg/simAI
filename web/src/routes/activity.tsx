@@ -2,13 +2,9 @@ import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/field";
+import { CostChart, money } from "@/components/usage/cost-chart";
 import { useI18n } from "@/i18n/i18n";
 import { api, type UsageRow } from "@/lib/api";
-
-function money(value: string): string {
-  const n = Number(value);
-  return Number.isFinite(n) ? `$${n.toFixed(n !== 0 && n < 0.01 ? 4 : 2)}` : value;
-}
 
 function UsageTable({ rows }: { rows: UsageRow[] }) {
   const { t } = useI18n();
@@ -73,6 +69,10 @@ export function ActivityPage() {
             <UsageTable rows={usage.month.models} />
           </Card>
         </div>
+        <Card>
+          <h2 className="mb-3 text-sm font-semibold">{t("activity.last30")}</h2>
+          <CostChart />
+        </Card>
         <p className="text-xs text-muted">
           {t("activity.estimateNote", {
             run: money(usage.limits.run_usd),

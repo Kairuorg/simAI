@@ -247,6 +247,35 @@ export interface UsageSummary {
   limits: { daily_usd: string; run_usd: string; run_iterations: number };
 }
 
+export interface ReportRow {
+  key: string;
+  calls: number;
+  errors: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cost: string;
+}
+
+export type ReportGroup = "day" | "model" | "kind";
+
+export interface UsageReport {
+  currency: "USD";
+  estimated: boolean;
+  timezone: string;
+  from: string;
+  to: string;
+  group: ReportGroup;
+  total: Omit<ReportRow, "key">;
+  rows: ReportRow[];
+  month: { spent: string; projected: string; days_elapsed: number; days_in_month: number };
+}
+
+export function usageReportUrl(group: ReportGroup, format: "json" | "csv" = "json"): string {
+  return `/api/activity/usage/report?${new URLSearchParams({ group, format }).toString()}`;
+}
+
 export type MemoryType = "preference" | "semantic" | "procedural" | "episodic";
 export const MEMORY_TYPES: readonly MemoryType[] = [
   "preference",
@@ -683,6 +712,7 @@ export const api = {
       "/api/activity/audit/verify",
     ),
   usage: () => apiFetch<UsageSummary>("/api/activity/usage"),
+  usageReport: (group: ReportGroup) => apiFetch<UsageReport>(usageReportUrl(group)),
   memories: (filter: { status?: MemoryStatus; type?: MemoryType; q?: string } = {}) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(filter)) if (v) params.set(k, v);
