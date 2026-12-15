@@ -129,6 +129,17 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   and the PostgreSQL-backed bus (ADR-0014).
 
 ### Fixed
+- Security (Phase 7): a replayed tool call (same idempotency key after a crash, or a
+  resumed call that had already finished) returned third-party output unwrapped and
+  without tainting the run. The stored result now records whether it is untrusted, and
+  replays wrap and taint it again; rows without the flag use the tool's spec, and a
+  removed tool counts as untrusted.
+- Security (Phase 7): behind Caddy the API saw every client as Caddy's address, so the
+  login limiter was shared and anyone could lock the owner out. New
+  `SIMAI_TRUSTED_PROXIES` (uvicorn `forwarded_allow_ips`); Compose trusts the Docker
+  network because the API port is never published and Caddy overwrites
+  `X-Forwarded-For`. (Docker Desktop on macOS still hides client addresses at the port
+  forwarder; Linux hosts keep them.)
 - Rule condition `contains` now ignores Turkish letter case ("FİYAT" matches "fiyat");
   `casefold()` turned "İ" into "i" + a combining dot.
 - Expired memories are now hard-deleted by the maintenance job (Phase 3 gap).

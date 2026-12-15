@@ -389,7 +389,11 @@ class ToolExecutor:
                 message="The tool failed with an internal error.",
             )
         text = _truncate(json.dumps(output, ensure_ascii=False, default=str))
-        call.result = {"output": json.loads(json.dumps(output, default=str))}
+        call.result = {
+            "output": json.loads(json.dumps(output, default=str)),
+            # Kept with the result so a replay wraps and taints it again (see _outcome).
+            "untrusted": tool.untrusted_output,
+        }
         if tool.untrusted_output:
             # Neutralised after truncation, so a cut can never leave a tag half-open.
             text = wrap_untrusted(tool.name, text)
@@ -461,11 +465,31 @@ class ToolExecutor:
             },
         )
 
-    @staticmethod
-    def _outcome(call: ToolCall) -> ToolOutcome:
+    def _untrusted(self, call: ToolCall) -> bool:
+        """Whether a stored result holds third-party content.
+
+        Recorded with the result; for older rows the tool's spec decides, and a tool that
+        no longer exists (a removed MCP tool) is treated as untrusted.
+        """
+        flag = (call.result or {}).get("untrusted")
+        if isinstance(flag, bool):
+            return flag
+        tool = self.registry.get(call.tool_name)
+        return True if tool is None else tool.untrusted_output
+
+    def _outcome(self, call: ToolCall) -> ToolOutcome:
+        """The outcome of a call that already exists (replay, resume, approval wait).
+
+        A replayed result is wrapped and taints the run exactly as on the first run, so
+        a crash between the tool's commit and the run's commit cannot drop the taint.
+        """
         error = call.error or {}
+        tainted = False
         if call.status == Status.SUCCEEDED:
             content = _truncate(json.dumps((call.result or {}).get("output"), ensure_ascii=False))
+            if self._untrusted(call):
+                content = wrap_untrusted(call.tool_name, content)
+                tainted = True
         else:
             content = str(error.get("message", ""))
         return ToolOutcome(
@@ -475,6 +499,7 @@ class ToolExecutor:
             content=content,
             is_error=call.status not in {Status.SUCCEEDED, Status.AWAITING_APPROVAL},
             approval_id=call.approval_id,
+            tainted=tainted,
         )
 
 

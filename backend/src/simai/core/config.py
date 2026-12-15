@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # Must be set explicitly to bind a non-loopback address outside prod
     # (e.g. inside a dev container whose port is published on 127.0.0.1 only).
     allow_insecure_bind: bool = False
+    # Peers whose X-Forwarded-For is believed (uvicorn forwarded_allow_ips): the reverse
+    # proxy. Without it, every client behind Caddy shares Caddy's address, so one
+    # stranger's failed logins would lock the owner out. Comma-separated IPs/CIDRs or "*".
+    trusted_proxies: str = "127.0.0.1"
     session_idle_ttl_hours: int = 24 * 7
     session_absolute_ttl_hours: int = 24 * 30
     setup_token_ttl_minutes: int = 60

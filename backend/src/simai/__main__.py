@@ -23,6 +23,8 @@ def _serve() -> int:
         host=settings.bind_host,
         port=settings.bind_port,
         workers=1,  # setup code and rate limiter are per-process (see ADR-0004)
+        proxy_headers=True,
+        forwarded_allow_ips=settings.trusted_proxies,
         log_config=None,
         server_header=False,
     )

@@ -54,6 +54,10 @@ services:
       SIMAI_DATABASE_URL: postgresql+asyncpg://simai:${POSTGRES_PASSWORD}@postgres:5432/simai
       SIMAI_PUBLIC_URL: ${SIMAI_PUBLIC_URL:-http://localhost:8080}
       SIMAI_BIND_HOST: 0.0.0.0
+      # The API port is never published: only Caddy (which overwrites X-Forwarded-For
+      # with the real client address) and the worker can reach it, so the header is
+      # believed from any peer on the Docker network. Gives the login limiter real IPs.
+      SIMAI_TRUSTED_PROXIES: "*"
       SIMAI_MASTER_KEY_FILE: /run/simai/master.key
       # Model providers and run budgets (Phase 2). Empty values fall back to code defaults.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
