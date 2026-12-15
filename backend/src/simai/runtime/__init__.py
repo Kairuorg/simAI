@@ -37,6 +37,7 @@ from simai.mcp.models import McpServer
 from simai.mcp.service import McpGateway
 from simai.memory.service import Memory
 from simai.memory.tools import memory_tools
+from simai.mfa.service import Mfa
 from simai.notes.tools import NOTE_TOOLS
 from simai.notify import service as notify
 from simai.notify.push import PushConfig, WebPush
@@ -127,6 +128,7 @@ class Runtime:
     workflows: WorkflowEngine
     feeds: Feeds
     mcp: McpGateway
+    mfa: Mfa
     providers: dict[str, ChatProvider] = field(default_factory=dict[str, ChatProvider])
     calendar: CalendarProvider | None = None
     mail: MailProvider | None = None
@@ -245,6 +247,11 @@ def build_runtime(
         workflows=None,  # pyright: ignore[reportArgumentType] - set below
         feeds=feeds,
         mcp=mcp,
+        mfa=Mfa(
+            VaultService(keyring) if keyring is not None else None,
+            settings.public_url,
+            settings.public_origin,
+        ),
         providers=providers,
         calendar=calendar,
         mail=mail,

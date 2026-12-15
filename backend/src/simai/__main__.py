@@ -45,6 +45,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("worker", help="Run background jobs and the scheduler")
     sub.add_parser("gen-master-key", help="Print a new master key line (version 1)")
     sub.add_parser("check-config", help="Validate configuration and exit")
+    reset = sub.add_parser(
+        "reset-mfa", help="Remove an account's second factors and sign it out everywhere"
+    )
+    reset.add_argument("--email", required=True)
     args = parser.parse_args(argv)
 
     try:
@@ -58,6 +62,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "check-config":
             check_bind_safety(get_settings())
             print("configuration ok")
+            return 0
+        if args.command == "reset-mfa":
+            from simai.runtime.admin import reset_mfa  # noqa: PLC0415 - database only here
+
+            if not asyncio.run(reset_mfa(get_settings(), args.email)):
+                print("no account with that email", file=sys.stderr)
+                return 1
+            print("second factors removed; all sessions signed out")
             return 0
     except (ConfigError, ValidationError) as exc:
         print(f"configuration error: {exc}", file=sys.stderr)

@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     trusted_proxies: str = "127.0.0.1"
     session_idle_ttl_hours: int = 24 * 7
     session_absolute_ttl_hours: int = 24 * 30
+    # Sensitive account changes (second factors, password) need a sign-in or step-up
+    # this recent.
+    reauth_window_minutes: int = 10
     setup_token_ttl_minutes: int = 60
     log_level: str = "INFO"
 

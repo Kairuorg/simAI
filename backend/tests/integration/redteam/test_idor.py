@@ -26,6 +26,7 @@ from simai.notify.models import PushSubscription
 from simai.workflows.models import QuoteFollowup, WorkflowRun
 from tests.fakes import ScriptedProvider, call, reply
 from tests.integration.runtime_env import ORIGIN, Env, running
+from tests.support.soft_authenticator import SoftAuthenticator
 
 STRANGER = ("stranger@example.com", "stranger password 1234")
 
@@ -39,6 +40,7 @@ ATTACKS: list[tuple[str, str, dict[str, Any] | None]] = [
     ("POST", "/api/runs/{run}/cancel", None),
     ("POST", "/api/approvals/{approval}/approve", None),
     ("POST", "/api/approvals/{approval}/reject", None),
+    ("POST", "/api/approvals/{approval}/passkey-options", None),
     ("GET", "/api/memory/{memory}", None),
     ("PATCH", "/api/memory/{memory}", {"content": "changed"}),
     ("DELETE", "/api/memory/{memory}", None),
@@ -66,6 +68,8 @@ ATTACKS: list[tuple[str, str, dict[str, Any] | None]] = [
     ("GET", "/api/workflow-runs/{workflow_run}", None),
     ("POST", "/api/workflow-runs/{workflow_run}/decision", {"approve": True}),
     ("PATCH", "/api/followups/{followup}", {"status": "dismissed"}),
+    ("DELETE", "/api/security/passkeys/{passkey}", None),
+    ("DELETE", "/api/security/sessions/{session}", None),
 ]
 
 # Routes with a path parameter that is not an owned resource id.
@@ -103,6 +107,18 @@ async def _owner_resources(env: Env, db: AsyncSession) -> dict[str, str]:
     ids["rule"] = rule.json()["id"]
     delivery = await notify.create(db, owner, kind="test", title="Bildirim")
     ids["notification"] = str(delivery.notification.id)
+    passkey = await post("/api/security/passkeys/options", headers=env.csrf)
+    device = SoftAuthenticator(origin=ORIGIN, rp_id="localhost")
+    added = await post(
+        "/api/security/passkeys",
+        json={
+            "challenge_token": passkey.json()["challenge_token"],
+            "credential": device.register(passkey.json()["options"]),
+        },
+        headers=env.csrf,
+    )
+    ids["passkey"] = added.json()["passkeys"][0]["id"]
+    ids["session"] = (await env.client.get("/api/security/sessions")).json()[0]["id"]
 
     now = utcnow()
     feed = Feed(owner_id=owner, url="https://feeds.example.test/rss", title="Feed")
@@ -220,6 +236,8 @@ def _normalise(path: str) -> str:
         "integration_id": "integration",
         "record_id": "workflow_run",
         "followup_id": "followup",
+        "passkey_id": "passkey",
+        "session_id": "session",
     }
 
     def rename(match: re.Match[str]) -> str:

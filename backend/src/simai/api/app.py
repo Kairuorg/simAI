@@ -25,6 +25,7 @@ from simai.api.routes import integrations as integration_routes
 from simai.api.routes import mcp as mcp_routes
 from simai.api.routes import proactive as proactive_routes
 from simai.api.routes import push as push_routes
+from simai.api.routes import security as security_routes
 from simai.api.routes import workflows as workflow_routes
 from simai.auth import service as auth
 from simai.core.config import Environment, Settings, get_settings
@@ -177,6 +178,7 @@ def create_app(
         feed_routes,
         mcp_routes,
         companion_routes,
+        security_routes,
     ):
         app.include_router(module.router)
 

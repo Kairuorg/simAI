@@ -21,6 +21,7 @@ import simai.jobs.models
 import simai.llm.models
 import simai.mcp.models
 import simai.memory.models
+import simai.mfa.models
 import simai.notes.models
 import simai.notify.models
 import simai.policy.models

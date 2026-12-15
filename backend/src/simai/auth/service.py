@@ -157,6 +157,7 @@ async def create_session(
     ip: str | None,
     user_agent: str | None,
 ) -> SessionCredentials:
+    """A new session; signing in counts as a fresh re-authentication."""
     session_token = tokens.new_token()
     csrf_token = tokens.new_token()
     now = utcnow()
@@ -168,6 +169,7 @@ async def create_session(
             csrf_digest=tokens.digest(csrf_token),
             created_at=now,
             last_seen_at=now,
+            reauth_at=now,
             expires_at=expires_at,
             ip=ip,
             user_agent=(user_agent or "")[:256] or None,
@@ -242,3 +244,84 @@ async def get_user(db: AsyncSession, user_id: uuid.UUID) -> User | None:
 
 async def owner_ids(db: AsyncSession) -> list[uuid.UUID]:
     return list((await db.execute(select(User.id))).scalars())
+
+
+def reauth_recent(session: UserSession, window: timedelta) -> bool:
+    return session.reauth_at is not None and session.reauth_at > utcnow() - window
+
+
+def mark_reauth(session: UserSession) -> None:
+    session.reauth_at = utcnow()
+
+
+def session_ref(session_id: str) -> str:
+    """A short public handle for a session (a prefix of the token's digest)."""
+    return session_id[:16]
+
+
+async def list_sessions(
+    db: AsyncSession, user_id: uuid.UUID, policy: SessionPolicy
+) -> list[UserSession]:
+    now = utcnow()
+    rows = await db.execute(
+        select(UserSession)
+        .where(
+            UserSession.user_id == user_id,
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > now,
+            UserSession.last_seen_at > now - policy.idle_ttl,
+        )
+        .order_by(UserSession.last_seen_at.desc())
+    )
+    return list(rows.scalars())
+
+
+async def revoke_other_sessions(db: AsyncSession, user_id: uuid.UUID, keep: str) -> int:
+    result = await db.execute(
+        update(UserSession)
+        .where(
+            UserSession.user_id == user_id,
+            UserSession.id != keep,
+            UserSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+        .returning(UserSession.id)
+    )
+    return len(result.all())
+
+
+async def revoke_session_ref(db: AsyncSession, user_id: uuid.UUID, ref: str) -> bool:
+    if len(ref) != 16 or not all(c in "0123456789abcdef" for c in ref):
+        return False
+    result = await db.execute(
+        update(UserSession)
+        .where(
+            UserSession.user_id == user_id,
+            UserSession.id.startswith(ref),
+            UserSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+        .returning(UserSession.id)
+    )
+    return len(result.all()) == 1
+
+
+async def change_password(db: AsyncSession, user: User, current: str, new: str) -> None:
+    if not passwords.verify_password(user.password_hash, current):
+        raise InvalidInputError("The current password is wrong")
+    try:
+        passwords.validate_password(new)
+    except passwords.PasswordPolicyError as exc:
+        raise InvalidInputError(str(exc)) from exc
+    user.password_hash = passwords.hash_password(new)
+    await db.flush()
+
+
+def check_password(user: User, password: str) -> bool:
+    return passwords.verify_password(user.password_hash, password)
+
+
+async def find_user(db: AsyncSession, email: str) -> User | None:
+    return (
+        await db.execute(select(User).where(User.email == email.strip().lower()))
+    ).scalar_one_or_none()
