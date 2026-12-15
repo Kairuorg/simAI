@@ -33,6 +33,10 @@ serving the SPA and proxying `/api`, uid 65534, published on 127.0.0.1:8080 only
 worker: jobs are claimed with `SKIP LOCKED` and only one scheduler is active at a time.
 
 **Back up `data/secrets/master.key`.** Without it, stored credentials cannot be decrypted.
+The containers run as uid 10001 and refuse a key file that group or others can read, so
+on a Linux host the file must be `0600` and owned by that uid
+(`sudo chown 10001:10001 data/secrets/master.key`; `dev-init.sh` does this). Docker
+Desktop on macOS maps ownership, so nothing is needed there.
 
 Stop with `... down`; `... down -v` also deletes the database volume.
 

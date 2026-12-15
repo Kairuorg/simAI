@@ -12,6 +12,9 @@ workdir="$(mktemp -d)"
 export SIMAI_MASTER_KEY_PATH="${workdir}/master.key"
 (cd backend && PYTHONPATH=src uv run --quiet python -m simai gen-master-key) > "${SIMAI_MASTER_KEY_PATH}"
 chmod 600 "${SIMAI_MASTER_KEY_PATH}"
+# The containers run as uid 10001 and the key must stay 0600, so on Linux the file has to
+# belong to that uid (Docker Desktop on macOS maps file ownership, so nothing to do there).
+if [[ "$(uname -s)" == "Linux" ]]; then sudo chown 10001:10001 "${SIMAI_MASTER_KEY_PATH}"; fi
 
 # Model provider: a deterministic local stub (backend/tests/support/llm_stub.py).
 # E2E never uses a real provider or a paid API key.

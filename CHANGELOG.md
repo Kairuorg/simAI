@@ -161,6 +161,10 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
   and the PostgreSQL-backed bus (ADR-0014).
 
 ### Fixed
+- Linux hosts (found by the first CI run): the master key file was owned by the user who
+  created it, so the non-root containers (uid 10001) could not read it and the API did
+  not start. `dev-init.sh`, `e2e.sh` and `loadtest.sh` now hand the 0600 file to uid
+  10001 on Linux; DEPLOYMENT.md says so. macOS was unaffected.
 - Worker database pool (found by the Phase 7 load test): each running job can hold three
   connections (its run lock for the whole job, its session, a short one to publish an
   event), and the LISTEN connection stays checked out, but the pool was a fixed 5 + 10.
