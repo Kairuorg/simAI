@@ -1,1 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#14161b"/><circle cx="32" cy="32" r="13" fill="none" stroke="#e8e6df" stroke-width="5"/><circle cx="44" cy="20" r="5" fill="#d9a441"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Sim (concept D), default look: two buns, brown hair, wheat skin, bow in the accent colour. -->
+  <rect width="128" height="128" rx="28" fill="#14161b"/>
+  <g transform="translate(64 66) scale(1.3) translate(-60 -62.5)">
+    <circle cx="37" cy="39" r="10" fill="#5a3825"/>
+    <circle cx="83" cy="39" r="10" fill="#5a3825"/>
+    <circle cx="60" cy="66" r="30" fill="#e8b98f"/>
+    <path fill="#5a3825" d="M30 64 C29 41 43 31 60 31 C77 31 91 41 90 64 C87 55 82 50 75 49 C71 55 63 57 57 52 C51 57 43 56 40 51 C35 54 32 58 30 64 Z"/>
+    <ellipse cx="49" cy="68" rx="4.6" ry="6" fill="#1f1a17"/>
+    <ellipse cx="71" cy="68" rx="4.6" ry="6" fill="#1f1a17"/>
+    <circle cx="50.7" cy="65.6" r="1.6" fill="#fff"/>
+    <circle cx="72.7" cy="65.6" r="1.6" fill="#fff"/>
+    <ellipse cx="40" cy="77" rx="5" ry="3" fill="#f28b82" opacity="0.6"/>
+    <ellipse cx="80" cy="77" rx="5" ry="3" fill="#f28b82" opacity="0.6"/>
+    <path d="M54 81 q6 5 12 0" fill="none" stroke="#1f1a17" stroke-width="2.6" stroke-linecap="round"/>
+    <path fill="#d9a441" d="M71 34 l-9 -6 v12 z M71 34 l9 -6 v12 z"/>
+    <circle cx="71" cy="34" r="2.8" fill="#d9a441"/>
+  </g>
+</svg>

@@ -120,6 +120,9 @@ All notable changes are documented here. Format: Keep a Changelog. No releases y
     preview. It renders with CSS only and stops when hidden, idle or with Reduce Motion.
   - Speech bubbles for approvals, failures, finished chats and workflows, and
     notifications. They respect quiet hours.
+- The app icon is now Sim. PNG icons (192, 512, maskable, Apple touch) are rendered from
+  `web/public/icon.svg` with `node web/scripts/render-icons.mjs`, so the app can be
+  installed to the Dock or a home screen.
 
 ### Changed
 - ADR-0012's in-process run execution and in-memory SSE bus are replaced by the worker

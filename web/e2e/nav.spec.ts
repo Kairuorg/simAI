@@ -36,3 +36,23 @@ test("mobile menu opens as a drawer, navigates and closes", async ({ page }) => 
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
 });
+
+// Installable app (PWA): every icon the manifest lists is served at its declared size.
+test("the app is installable with the Sim icons", async ({ request }) => {
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.icons.some((i: { purpose: string }) => i.purpose === "maskable")).toBe(true);
+  const icons: { src: string; sizes: string; type: string }[] = [
+    ...manifest.icons,
+    { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+  ];
+  for (const icon of icons) {
+    const response = await request.get(icon.src);
+    expect(response.status(), icon.src).toBe(200);
+    expect(response.headers()["content-type"]).toContain(icon.type);
+    if (icon.type === "image/png") {
+      const bytes = await response.body();
+      expect(`${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`, icon.src).toBe(icon.sizes);
+    }
+  }
+});
