@@ -9,7 +9,8 @@ VPS hardening) is Phase 9 and is not supported yet.
 |---|---|
 | Apple Silicon macOS (Docker Desktop) | tested (Phase 1) |
 | Intel macOS, Linux, Windows + WSL2 | not tested |
-| Remote Linux VPS | not supported yet (Phase 9) |
+| Linux server, private access over an SSH tunnel | interim guide: [docs/install-linux-server.md](docs/install-linux-server.md) |
+| Linux server reachable from the network (HTTPS, domain) | not supported yet (Phase 9) |
 
 ## Local stack
 
